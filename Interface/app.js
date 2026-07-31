@@ -343,56 +343,44 @@ function updateUIFromState() {
 // ============================================================
 
 function toggleExtrusion() {
-  simulationRunning = !simulationRunning;
-  const btn = document.getElementById('startStopBtn');
+  simulationRunning = true;
+  const StartStopBtn = document.getElementById('startStopBtn');
+  const EmergencyStopBtn = document.getElementById('emergencyStopBtn');
+  StartStopBtn.classList.add('hidden');
+  EmergencyStopBtn.classList.remove('hidden');
   const indicator = document.getElementById('emergencyStopIndicator');
-
-  if (simulationRunning) {
-    simulationStartTime = Date.now();
-    chartData.labels = [];
-    chartData.values = [];
-    btn.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
-    btn.classList.add('bg-red-600', 'hover:bg-red-700');
-    btn.querySelector('i').setAttribute('data-lucide', 'pause');
-    btn.querySelector('span').textContent = 'Stop Extrusion';
-    indicator.innerHTML =
-      '<i data-lucide="alert-circle" class="w-4 h-4 text-emerald-400"></i><span class="text-xs font-semibold text-emerald-300">Running</span>';
-    document.getElementById('quickStatStatus').textContent = 'Running';
-    document.getElementById('quickStatStatus').classList.remove('text-emerald-400');
-    document.getElementById('quickStatStatus').classList.add('text-emerald-400');
-    lucide.createIcons();
-  } else {
-    btn.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
-    btn.classList.remove('bg-red-600', 'hover:bg-red-700');
-    btn.querySelector('i').setAttribute('data-lucide', 'play');
-    btn.querySelector('span').textContent = 'Start Extrusion';
-    indicator.innerHTML =
-      '<i data-lucide="alert-circle" class="w-4 h-4 text-slate-400"></i><span class="text-xs font-semibold text-slate-300">Ready</span>';
-    document.getElementById('quickStatStatus').textContent = 'Idle';
-    document.getElementById('quickStatStatus').classList.add('text-slate-400');
-    document.getElementById('quickStatStatus').classList.remove('text-emerald-400');
-    lucide.createIcons();
-  }
-}
-
+  simulationStartTime = Date.now();
+  chartData.labels = [];
+  chartData.values = [];
+  indicator.innerHTML =
+    '<i data-lucide="alert-circle" class="w-4 h-4 text-emerald-400"></i><span class="text-xs font-semibold text-emerald-300">Running</span>';
+  document.getElementById('quickStatStatus').textContent = 'Running';
+  document.getElementById('quickStatStatus').classList.remove('text-red-400');
+  document.getElementById('quickStatStatus').classList.add('text-emerald-400');
+  lucide.createIcons();
+  } 
 function emergencyStop() {
   simulationRunning = false;
   simulationState.motor1Current = 0;
   simulationState.motor2Current = 0;
   simulationState.motor3Current = 0;
-  const btn = document.getElementById('startStopBtn');
-  btn.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
-  btn.classList.remove('bg-red-600', 'hover:bg-red-700');
-  btn.querySelector('i').setAttribute('data-lucide', 'play');
-  btn.querySelector('span').textContent = 'Start Extrusion';
+  const StartStopBtn = document.getElementById('startStopBtn');
+  const EmergencyStopBtn = document.getElementById('emergencyStopBtn');
+
+  StartStopBtn.classList.remove('hidden');
+  EmergencyStopBtn.classList.add('hidden');
+  
   const indicator = document.getElementById('emergencyStopIndicator');
   indicator.innerHTML =
-    '<i data-lucide="alert-circle" class="w-4 h-4 text-red-400"></i><span class="text-xs font-semibold text-red-300">Emergency Stop Activated</span>';
+    '<i data-lucide="alert-circle" class="w-4 h-4 text-red-400"></i><span class="text-xs font-semibold text-red-300">Stop Activated</span>';
   setTimeout(() => {
     indicator.innerHTML =
       '<i data-lucide="alert-circle" class="w-4 h-4 text-slate-400"></i><span class="text-xs font-semibold text-slate-300">Ready</span>';
     lucide.createIcons();
-  }, 2000);
+  }, 5000);
+  document.getElementById('quickStatStatus').textContent = 'Stopped';
+  document.getElementById('quickStatStatus').classList.remove('text-emerald-400');
+  document.getElementById('quickStatStatus').classList.add('text-red-400');
   lucide.createIcons();
 }
 
