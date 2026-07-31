@@ -13,13 +13,13 @@ app.get('/api/health', (req, res) => {
 
 // Serve index.html for all routes (SPA behavior)
 app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, 'interface', 'index.html'));
+  res.sendFile(path.join(__dirname, 'Interface', 'index.html'));
 });
 
 // Error handling middleware
 app.use((err, req, res, next) => {
   console.error('Error:', err);
-  res.status(500).json({ error: 'Internal Server Error' });
+  res.status(500).json({ error: 'internal Server Error' });
 });
 /*
 const PORT = 3000;
