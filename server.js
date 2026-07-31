@@ -4,7 +4,7 @@ const app = express();
 
 // Middleware
 app.use(express.json());
-app.use(express.static(path.join(__dirname, 'interface')));
+app.use(express.static(path.join(__dirname, 'Interface')));
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
