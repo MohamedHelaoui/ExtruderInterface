@@ -1,5 +1,6 @@
 /* ============================================================
    INDUSTRIAL HMI CUSTOM STYLES
+   (Rewritten without @apply — plain CSS only, safe for Tailwind CDN)
    ============================================================ */
 
 /* Smooth scrollbar styling */
@@ -22,15 +23,26 @@
 
 /* Input Fields */
 .input-field {
-  @apply bg-slate-700/80 border border-slate-600 rounded-lg px-4 py-2 text-slate-100 focus:outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 transition-all;
+  background-color: rgba(51, 65, 85, 0.8); /* slate-700/80 */
+  border: 1px solid #475569; /* slate-600 */
+  border-radius: 0.5rem; /* rounded-lg */
+  padding: 0.5rem 1rem; /* px-4 py-2 */
+  color: #f1f5f9; /* slate-100 */
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.input-field:focus {
+  border-color: #06b6d4; /* cyan-500 */
+  box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.2); /* ring-cyan-500/20 */
 }
 
 .input-field::placeholder {
-  @apply text-slate-500;
+  color: #64748b; /* slate-500 */
 }
 
 .input-field:hover {
-  @apply border-slate-500;
+  border-color: #64748b; /* slate-500 */
 }
 
 /* Slider Styling */
@@ -91,42 +103,69 @@
 
 /* Icon Buttons */
 .btn-icon {
-  @apply w-10 h-10 bg-slate-600 hover:bg-slate-500 rounded-lg font-bold text-lg flex items-center justify-center transition-colors cursor-pointer border border-slate-500;
+  width: 2.5rem; /* w-10 */
+  height: 2.5rem; /* h-10 */
+  background-color: #475569; /* slate-600 */
+  border-radius: 0.5rem; /* rounded-lg */
+  font-weight: 700;
+  font-size: 1.125rem; /* text-lg */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s ease;
+  cursor: pointer;
+  border: 1px solid #64748b; /* slate-500 */
+}
+
+.btn-icon:hover {
+  background-color: #64748b; /* slate-500 */
 }
 
 .btn-icon:active {
-  @apply bg-slate-700 scale-95;
+  background-color: #334155; /* slate-700 */
+  transform: scale(0.95);
 }
 
 /* Telemetry Cards */
 .telemetry-card {
-  @apply bg-gradient-to-br from-slate-700/50 to-slate-800/50 rounded-lg p-4 border border-slate-600 text-center backdrop-blur-sm hover:border-slate-500 transition-all;
+  background: linear-gradient(to bottom right, rgba(51, 65, 85, 0.5), rgba(30, 41, 59, 0.5));
+  border-radius: 0.5rem; /* rounded-lg */
+  padding: 1rem; /* p-4 */
+  border: 1px solid #475569; /* slate-600 */
+  text-align: center;
+  backdrop-filter: blur(4px);
+  transition: all 0.2s ease;
 }
 
 .telemetry-card:hover {
-  @apply shadow-lg shadow-slate-900/50;
+  border-color: #64748b; /* slate-500 */
+  box-shadow: 0 10px 15px -3px rgba(2, 6, 23, 0.5); /* shadow-lg shadow-slate-900/50 */
 }
 
 /* Navigation Buttons */
 .nav-btn {
-  @apply font-medium transition-all duration-200;
+  font-weight: 500;
+  transition: all 0.2s ease;
 }
 
 .nav-btn:hover:not(.active) {
-  @apply bg-slate-800 text-slate-100;
+  background-color: #1e293b; /* slate-800 */
+  color: #f1f5f9; /* slate-100 */
 }
 
 .nav-btn.active {
-  @apply bg-emerald-500/30 text-emerald-300;
+  background-color: rgba(16, 185, 129, 0.3); /* emerald-500/30 */
+  color: #6ee7b7; /* emerald-300 */
 }
 
 /* View Container */
 .view-container {
-  @apply bg-gradient-to-b from-slate-900 to-slate-950 transition-all duration-300;
+  background: linear-gradient(to bottom, #0f172a, #020617); /* slate-900 to slate-950 */
+  transition: all 0.3s ease;
 }
 
 .view-container.hidden {
-  @apply hidden;
+  display: none;
 }
 
 /* Chart Container */
@@ -168,24 +207,27 @@
 
 /* Status Indicators */
 .status-running {
-  @apply text-emerald-400;
+  color: #34d399; /* emerald-400 */
 }
 
 .status-stopped {
-  @apply text-slate-400;
+  color: #94a3b8; /* slate-400 */
 }
 
 .status-warning {
-  @apply text-amber-400;
+  color: #fbbf24; /* amber-400 */
 }
 
 .status-error {
-  @apply text-red-400;
+  color: #f87171; /* red-400 */
 }
 
 /* Gradient Text */
 .gradient-text {
-  @apply bg-gradient-to-r from-cyan-400 to-emerald-400 bg-clip-text text-transparent;
+  background: linear-gradient(to right, #22d3ee, #34d399); /* cyan-400 to emerald-400 */
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 /* Utility: Disable text selection for interactive elements */
@@ -198,23 +240,47 @@
 
 /* Profile Item */
 .profile-item {
-  @apply flex items-center justify-between p-2 bg-slate-700/50 rounded-lg border border-slate-600 hover:border-slate-500 transition-all cursor-pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem; /* p-2 */
+  background-color: rgba(51, 65, 85, 0.5); /* slate-700/50 */
+  border-radius: 0.5rem; /* rounded-lg */
+  border: 1px solid #475569; /* slate-600 */
+  transition: all 0.2s ease;
+  cursor: pointer;
 }
 
 .profile-item:hover {
-  @apply bg-slate-700 shadow-lg;
+  border-color: #64748b; /* slate-500 */
+  background-color: #334155; /* slate-700 */
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3); /* shadow-lg */
 }
 
 .profile-item button {
-  @apply px-2 py-1 text-xs font-medium rounded transition-colors;
+  padding: 0.25rem 0.5rem; /* px-2 py-1 */
+  font-size: 0.75rem; /* text-xs */
+  font-weight: 500;
+  border-radius: 0.25rem; /* rounded */
+  transition: background-color 0.2s ease;
 }
 
 .profile-item .btn-load {
-  @apply bg-blue-600/60 hover:bg-blue-600 text-blue-100;
+  background-color: rgba(37, 99, 235, 0.6); /* blue-600/60 */
+  color: #dbeafe; /* blue-100 */
+}
+
+.profile-item .btn-load:hover {
+  background-color: #2563eb; /* blue-600 */
 }
 
 .profile-item .btn-delete {
-  @apply bg-red-600/60 hover:bg-red-600 text-red-100;
+  background-color: rgba(220, 38, 38, 0.6); /* red-600/60 */
+  color: #fee2e2; /* red-100 */
+}
+
+.profile-item .btn-delete:hover {
+  background-color: #dc2626; /* red-600 */
 }
 
 /* Emergency Stop Animation */
@@ -231,21 +297,217 @@
   animation: blink 0.5s ease-in-out;
 }
 
-/* Responsive adjustments */
-@media (max-width: 768px) {
-  .grid {
-    @apply grid-cols-1;
-  }
+/* =====================================================
+   RESPONSIVE INDUSTRIAL EXTRUDER HMI PATCH
+   Phone + Tablet + Desktop Support
+===================================================== */
 
-  .telemetry-card {
-    @apply p-3 text-sm;
-  }
-
-  .telemetry-card p {
-    @apply text-lg;
-  }
+/* ---------- GLOBAL MOBILE FIXES ---------- */
+html,
+body {
+    width: 100%;
+    min-height: 100%;
+    overflow-x: hidden;
 }
 
+* {
+    box-sizing: border-box;
+}
+
+button,
+input,
+select {
+    min-height: 44px;
+}
+
+input {
+    font-size: 16px; /* prevents iPhone zoom */
+}
+
+/* ---------- TABLET + PHONE ---------- */
+@media (max-width: 1024px) {
+    /* Header */
+    header {
+        padding-left: 12px !important;
+        padding-right: 12px !important;
+    }
+
+    header h1 {
+        font-size: 1.25rem !important;
+    }
+
+    /* Main layout becomes vertical */
+    #app > div {
+        flex-direction: column;
+    }
+
+    /* Sidebar */
+    nav {
+        width: 100% !important;
+        border-right: none !important;
+        border-bottom: 1px solid #334155;
+        max-height: none;
+    }
+
+    nav .space-y-2 {
+        display: flex;
+        gap: 8px;
+    }
+
+    nav button {
+        flex: 1;
+        justify-content: center;
+        font-size: 0.85rem;
+    }
+
+    /* Hide quick stats on small screens */
+    nav .mt-8 {
+        display: none;
+    }
+
+    /* Main content */
+    .view-container {
+        padding: 12px !important;
+    }
+
+    section {
+        padding: 16px !important;
+    }
+
+    /* Headings */
+    h2 {
+        font-size: 1.1rem !important;
+    }
+
+    /* Buttons */
+    button {
+        width: auto;
+    }
+
+    /* Save profile area */
+    #saveProfileBtn {
+        width: 100%;
+    }
+
+    #profileNameInput {
+        width: 100%;
+    }
+
+    /* Flex rows become columns */
+    .flex.items-center.justify-between {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 15px;
+    }
+
+    /* Motor cards */
+    .grid-cols-3 {
+        grid-template-columns: 1fr !important;
+    }
+
+    /* Telemetry */
+    .telemetry-card p.text-2xl {
+        font-size: 1.3rem !important;
+    }
+
+    /* Chart */
+    canvas {
+        max-height: 280px;
+    }
+}
+
+/* =====================================================
+   PHONE MODE
+===================================================== */
+@media (max-width: 600px) {
+    /* Header */
+    header .flex {
+        gap: 12px;
+    }
+
+    header p {
+        font-size: 11px;
+    }
+
+    /* Navigation buttons */
+    nav button span {
+        display: none;
+    }
+
+    nav button {
+        padding: 10px !important;
+    }
+
+    nav button svg {
+        width: 22px;
+        height: 22px;
+    }
+
+    /* Sections */
+    section {
+        border-radius: 12px;
+    }
+
+    /* Form grids */
+    .grid-cols-2,
+    .grid-cols-3,
+    .md\:grid-cols-2,
+    .md\:grid-cols-3 {
+        grid-template-columns: 1fr !important;
+    }
+
+    /* Telemetry cards */
+    .grid-cols-6,
+    .lg\:grid-cols-6 {
+        grid-template-columns: repeat(2, 1fr) !important;
+    }
+
+    /* Inputs */
+    input[type="number"],
+    input[type="text"] {
+        width: 100%;
+    }
+
+    /* Motor +/- controls */
+    .motor-decrement,
+    .motor-increment {
+        width: 45px;
+        height: 45px;
+    }
+
+    /* Start / stop buttons */
+    #startStopBtn,
+    #emergencyStopBtn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    /* Chart */
+    .h-96 {
+        height: 250px !important;
+    }
+}
+
+/* =====================================================
+   SMALL PHONES
+===================================================== */
+@media (max-width: 380px) {
+    h1 {
+        font-size: 1.1rem !important;
+    }
+
+    h2 {
+        font-size: 1rem !important;
+    }
+
+    .telemetry-card {
+        padding: 10px !important;
+    }
+
+    .telemetry-card p.text-2xl {
+        font-size: 1.1rem !important;
+    }
+}
 /* Loading spinner (optional) */
 .spinner {
   display: inline-block;
