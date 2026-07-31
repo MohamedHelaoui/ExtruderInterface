@@ -21,7 +21,7 @@ app.use((err, req, res, next) => {
   console.error('Error:', err);
   res.status(500).json({ error: 'Internal Server Error' });
 });
-
+/*
 const PORT = 3000;
 app.listen(PORT, () => {
   console.log(`
@@ -31,3 +31,5 @@ app.listen(PORT, () => {
 ╚════════════════════════════════════════════╝
   `);
 });
+*/
+module.exports = app;
