@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Industrial Extruder HMI</title>
+  <title>HFU Extruder</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Lucide Icons CDN -->
@@ -24,11 +24,9 @@
             <i data-lucide="cpu" class="w-6 h-6 text-emerald-400"></i>
           </div>
           <div>
-            <h1 class="text-2xl font-bold text-slate-100">Industrial Extruder HMI</h1>
-            <p class="text-xs text-slate-400">Filament Production Control System</p>
+            <h1 class="text-2xl font-bold text-slate-100">HFU Extruder : Maschinenbau und Mechatronik</h1>
           </div>
         </div>
-        
         <!-- System Status Indicators -->
         <div class="flex items-center gap-6">
           <div class="flex flex-col items-end gap-1">
@@ -62,25 +60,6 @@
             <span>Start Extrusion</span>
           </button>
         </div>
-
-        <!-- Quick Stats -->
-        <div class="mt-8 pt-6 border-t border-slate-700 space-y-4">
-          <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Quick Stats</h3>
-          <div class="space-y-3">
-            <div class="p-3 bg-slate-800 rounded-lg">
-              <p class="text-xs text-slate-400">Avg Motor Speed</p>
-              <p id="quickStatMotorSpeed" class="text-lg font-bold text-cyan-400">0 RPM</p>
-            </div>
-            <div class="p-3 bg-slate-800 rounded-lg">
-              <p class="text-xs text-slate-400">Filament Diameter</p>
-              <p id="quickStatFilament" class="text-lg font-bold text-amber-400">1.75 mm</p>
-            </div>
-            <div class="p-3 bg-slate-800 rounded-lg">
-              <p class="text-xs text-slate-400">System Status</p>
-              <p id="quickStatStatus" class="text-lg font-bold text-emerald-400">Idle</p>
-            </div>
-          </div>
-        </div>
       </nav>
 
       <!-- Main View Container -->
@@ -92,18 +71,22 @@
             
             <!-- Guide Position Section -->
             <section class="bg-slate-800 rounded-xl p-6 border border-slate-700">
-              <div class="flex items-center gap-3 mb-6">
+              <div class="flex items-center gap-3 mb-6 ">
                 <i data-lucide="target" class="w-5 h-5 text-cyan-400"></i>
                 <h2 class="text-xl font-bold">Guide Position</h2>
               </div>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-700/50 rounded-lg p-5 border border-slate-600">
                 <div>
-                  <label class="block text-sm font-medium text-slate-300 mb-3">Position (mm)</label>
-                  <input id="guidePositionInput" type="number" min="0" max="100" step="0.1" value="50" class="input-field w-full">
+                  <label class="block text-sm font-medium text-slate-300 mb-3 text-center">Position (mm)</label>
+                  <div class="flex ">
+                    <button id="guidePositionDecrement" class="px-3 py-1 font-medium transition-colors">−</button>
+                    <input id="guidePositionInput" type="number" min="-100" max="100" step="0.1" value="50" class="input-field w-full text-center">
+                    <button id="guidePositionIncrement" class="px-3 py-1 font-medium transition-colors">+</button>
+                  </div>
                 </div>
                 <div>
-                  <label class="block text-sm font-medium text-slate-300 mb-3">Slider Control</label>
-                  <input id="guidePositionSlider" type="range" min="0" max="100" step="0.1" value="50" class="slider-field w-full">
+                  <label class="block text-sm font-medium text-slate-300 mb-3 text-center">Slider Control</label>
+                  <input id="guidePositionSlider" type="range" min="-100" max="100" step="0.1" value="50" class="slider-field w-full">
                 </div>
               </div>
             </section>
@@ -112,49 +95,32 @@
             <section class="bg-slate-800 rounded-xl p-6 border border-slate-700">
               <div class="flex items-center gap-3 mb-6">
                 <i data-lucide="zap" class="w-5 h-5 text-emerald-400"></i>
-                <h2 class="text-xl font-bold">Max Allowed Motor Speeds</h2>
-                <span class="text-xs text-slate-400">(Auto-adjusts during extrusion)</span>
+                <h2 class="text-xl font-bold">Motor Speeds</h2>
               </div>
-              <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <!-- Motor 1 -->
                 <div class="bg-slate-700/50 rounded-lg p-5 border border-slate-600">
-                  <label class="block text-sm font-semibold text-slate-200 mb-4">Motor 1 Speed</label>
+                  <label class="block text-sm font-semibold text-slate-200 mb-4 text-center">Zug Motor</label>
                   <div class="space-y-3">
                     <div class="flex items-center gap-2">
-                      <button class="motor-decrement" data-motor="1" class="btn-icon">−</button>
-                      <input id="motor1Input" type="number" min="0" max="5000" step="10" value="3000" class="input-field flex-1 text-center">
+                      <button class="motor-decrement" data-motor="1" class="btn-icon" >−</button>
+                      <input id="motor1Input" type="number" min="0" max="5000" step="10" value="2500" class="input-field flex-1 text-center">
                       <button class="motor-increment" data-motor="1" class="btn-icon">+</button>
                     </div>
-                    <input id="motor1Slider" type="range" min="0" max="5000" step="10" value="3000" class="slider-field w-full">
-                    <p id="motor1Display" class="text-xs text-slate-400 text-center">3000 RPM</p>
+                    <input id="motor1Slider" type="range" min="0" max="5000" step="10" value="2500" class="slider-field w-full">
                   </div>
                 </div>
-
-                <!-- Motor 2 -->
-                <div class="bg-slate-700/50 rounded-lg p-5 border border-slate-600">
-                  <label class="block text-sm font-semibold text-slate-200 mb-4">Motor 2 Speed</label>
-                  <div class="space-y-3">
-                    <div class="flex items-center gap-2">
-                      <button class="motor-decrement" data-motor="2" class="btn-icon">−</button>
-                      <input id="motor2Input" type="number" min="0" max="5000" step="10" value="3000" class="input-field flex-1 text-center">
-                      <button class="motor-increment" data-motor="2" class="btn-icon">+</button>
-                    </div>
-                    <input id="motor2Slider" type="range" min="0" max="5000" step="10" value="3000" class="slider-field w-full">
-                    <p id="motor2Display" class="text-xs text-slate-400 text-center">3000 RPM</p>
-                  </div>
-                </div>
-
                 <!-- Motor 3 -->
                 <div class="bg-slate-700/50 rounded-lg p-5 border border-slate-600">
-                  <label class="block text-sm font-semibold text-slate-200 mb-4">Motor 3 Speed</label>
+                  <label class="block text-sm font-semibold text-slate-200 mb-4 text-center">Spooler Motor</label>
                   <div class="space-y-3">
                     <div class="flex items-center gap-2">
                       <button class="motor-decrement" data-motor="3" class="btn-icon">−</button>
-                      <input id="motor3Input" type="number" min="0" max="5000" step="10" value="3000" class="input-field flex-1 text-center">
+                      <input id="motor3Input" type="number" min="0" max="5000" step="10" value="2500" class="input-field flex-1 text-center">
                       <button class="motor-increment" data-motor="3" class="btn-icon">+</button>
                     </div>
-                    <input id="motor3Slider" type="range" min="0" max="5000" step="10" value="3000" class="slider-field w-full">
-                    <p id="motor3Display" class="text-xs text-slate-400 text-center">3000 RPM</p>
+                    <input id="motor3Slider" type="range" min="0" max="5000" step="10" value="2500" class="slider-field w-full">
+                
                   </div>
                 </div>
               </div>
@@ -166,16 +132,24 @@
                 <i data-lucide="compass" class="w-5 h-5 text-amber-400"></i>
                 <h2 class="text-xl font-bold">Sensor Angles</h2>
               </div>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label class="block text-sm font-medium text-slate-300 mb-3">Min Angle (°)</label>
-                  <input id="sensorAngleMinInput" type="number" min="0" max="180" step="1" value="0" class="input-field w-full">
-                  <input id="sensorAngleMinSlider" type="range" min="0" max="180" step="1" value="0" class="slider-field w-full mt-2">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6 ">
+                <div class="bg-slate-700/50 rounded-lg p-5 border border-slate-600">
+                  <label class="block text-sm font-medium text-slate-300 mb-3 text-center">Min Angle (°)</label>
+                  <div class="flex items-center gap-2">
+                    <button id="sensorAngleMinDecrement" class="px-3 py-1 font-medium transition-colors">−</button>
+                    <input id="sensorAngleMinInput" type="number" min="0" max="360" step="1" value="0" class="input-field flex-1 text-center">
+                    <button id="sensorAngleMinIncrement" class="px-3 py-1 font-medium transition-colors">+</button>
+                  </div>
+                  <input id="sensorAngleMinSlider" type="range" min="0" max="360" step="1" value="0" class="slider-field w-full mt-2">
                 </div>
-                <div>
-                  <label class="block text-sm font-medium text-slate-300 mb-3">Max Angle (°)</label>
-                  <input id="sensorAngleMaxInput" type="number" min="0" max="180" step="1" value="180" class="input-field w-full">
-                  <input id="sensorAngleMaxSlider" type="range" min="0" max="180" step="1" value="180" class="slider-field w-full mt-2">
+                <div class="bg-slate-700/50 rounded-lg p-5 border border-slate-600">
+                  <label class="block text-sm font-medium text-slate-300 mb-3 text-center">Max Angle (°)</label>
+                  <div class="flex items-center gap-2">
+                    <button id="sensorAngleMaxDecrement" class="px-3 py-1 font-medium transition-colors">−</button>
+                    <input id="sensorAngleMaxInput" type="number" min="0" max="360" step="1" value="360" class="input-field w-full text-center">
+                    <button id="sensorAngleMaxIncrement" class="px-3 py-1 font-medium transition-colors">+</button>
+                  </div>
+                  <input id="sensorAngleMaxSlider" type="range" min="0" max="360" step="1" value="360" class="slider-field w-full mt-2">
                 </div>
               </div>
             </section>
@@ -187,13 +161,23 @@
                 <h2 class="text-xl font-bold">Filament Tolerances</h2>
               </div>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label class="block text-sm font-medium text-slate-300 mb-3">Min Diameter (mm)</label>
-                  <input id="filamentDiameterMinInput" type="number" min="0" max="5" step="0.01" value="1.65" class="input-field w-full">
+                <div class="bg-slate-700/50 rounded-lg p-5 border border-slate-600">
+                  <label class="block text-sm font-medium text-slate-300 mb-3 text-center">Min Diameter (mm)</label>
+                  <div class="flex items-center gap-2">
+                    <button id="filamentDiameterMinDecrement" class="px-3 py-1 font-medium transition-colors">−</button>
+                    <input id="filamentDiameterMinInput" type="number" min="0" max="3" step="0.01" value="1.65" class="input-field w-full text-center">
+                    <button id="filamentDiameterMinIncrement" class="px-3 py-1 font-medium transition-colors">+</button>
+                  </div>
+                  <input id="filamentDiameterMinSlider" type="range" min="1.6" max="1.75" step="0.01" value="1.65" class="slider-field w-full mt-2">
                 </div>
-                <div>
-                  <label class="block text-sm font-medium text-slate-300 mb-3">Max Diameter (mm)</label>
-                  <input id="filamentDiameterMaxInput" type="number" min="0" max="5" step="0.01" value="1.85" class="input-field w-full">
+                <div class="bg-slate-700/50 rounded-lg p-5 border border-slate-600">
+                  <label class="block text-sm font-medium text-slate-300 mb-3 text-center">Max Diameter (mm)</label>
+                  <div class="flex items-center gap-2">
+                    <button id="filamentDiameterMaxDecrement" class="px-3 py-1 font-medium transition-colors">−</button>
+                    <input id="filamentDiameterMaxInput" type="number" min="0" max="3" step="0.01" value="1.85" class="input-field w-full text-center">
+                    <button id="filamentDiameterMaxIncrement" class="px-3 py-1 font-medium transition-colors">+</button>
+                  </div>
+                  <input id="filamentDiameterMaxSlider" type="range" min="1.75" max="1.9" step="0.01" value="1.85" class="slider-field w-full mt-2">
                 </div>
               </div>
             </section>
@@ -204,10 +188,18 @@
                 <i data-lucide="layers" class="w-5 h-5 text-purple-400"></i>
                 <h2 class="text-xl font-bold">Spooler Configuration</h2>
               </div>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-700/50 rounded-lg p-5 border border-slate-600">
                 <div>
-                  <label class="block text-sm font-medium text-slate-300 mb-3">Spooler Width (mm)</label>
-                  <input id="spoolerWidthInput" type="number" min="0" max="500" step="1" value="80" class="input-field w-full">
+                  <label class="block text-sm font-medium text-slate-300 mb-3 text-center">Spooler Width (mm)</label>
+                  <div class="flex items-center gap-2">
+                    <button id="spoolerWidthDecrement" class="px-3 py-1 font-medium transition-colors">−</button>
+                    <input id="spoolerWidthInput" type="number" min="30" max="100" step="1" value="45" class="input-field w-full text-center">
+                    <button id="spoolerWidthIncrement" class="px-3 py-1 font-medium transition-colors">+</button>
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-slate-300 mb-3 text-center">Slider Control</label>
+                  <input id="spoolerWidthSlider" type="range" min="30" max="100" step="1" value="45" class="slider-field w-full">
                 </div>
               </div>
             </section>
@@ -222,8 +214,8 @@
               <!-- Save Profile -->
               <div class="mb-6 pb-6 border-b border-slate-700">
                 <h3 class="text-sm font-semibold text-slate-200 mb-3">Save Configuration</h3>
-                <div class="flex gap-2">
-                  <input id="profileNameInput" type="text" placeholder="Enter profile name (e.g., 'Standard 1.75mm')" class="input-field flex-1">
+                <div class="flex gap-1">
+                  <input id="profileNameInput" type="text" placeholder="Enter profile name (e.g., 'Standard 1.75mm')" class="input-field w-full text-center">
                   <button id="saveProfileBtn" class="px-6 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium transition-colors">
                     <i data-lucide="save" class="w-4 h-4 inline mr-2"></i>Save Profile
                   </button>
@@ -272,21 +264,24 @@
               </div>
 
               <!-- Quick Parameter Adjustments -->
-              <div class="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-slate-700/30 rounded-lg">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-slate-700/30 rounded-lg">
                 <div>
-                  <label class="block text-xs font-semibold text-slate-300 mb-2">Guide Position (mm)</label>
+                  <label class="block text-xs font-semibold text-slate-300 mb-2 text-center">Zug Motor current Speed</label>
                   <div class="flex items-center gap-2">
-                    <input id="extrusionGuidePositionInput" type="number" min="0" max="100" step="0.1" value="50" class="input-field flex-1">
-                    <input id="extrusionGuidePositionSlider" type="range" min="0" max="100" step="0.1" value="50" class="slider-field flex-1">
+                    <button id="extrusionMotor1Decrement" class="px-3 py-1 font-medium transition-colors">−</button>
+                    <input id="extrusionMotor1Input" type="number" min="0" max="5000" step="10" value="2500" class="input-field w-full text-center">
+                    <button id="extrusionMotor1Increment" class="px-3 py-1 font-medium transition-colors">+</button>
                   </div>
+                  <input id="extrusionMotor1Slider" type="range" min="0" max="5000" step="10" value="2500" class="slider-field w-full mt-2">
                 </div>
                 <div>
-                  <label class="block text-xs font-semibold text-slate-300 mb-2">Motor 1 Max Speed (RPM)</label>
-                  <input id="extrusionMotor1Input" type="number" min="0" max="5000" step="10" value="3000" class="input-field w-full">
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-slate-300 mb-2">Motor 2 Max Speed (RPM)</label>
-                  <input id="extrusionMotor2Input" type="number" min="0" max="5000" step="10" value="3000" class="input-field w-full">
+                  <label class="block text-xs font-semibold text-slate-300 mb-2 text-center">Spooler Motor current Speed</label>
+                  <div class="flex items-center gap-2">
+                    <button id="extrusionMotor3Decrement" class="px-3 py-1 font-medium transition-colors">−</button>
+                    <input id="extrusionMotor3Input" type="number" min="0" max="5000" step="10" value="2500" class="input-field w-full text-center">
+                    <button id="extrusionMotor3Increment" class="px-3 py-1 font-medium transition-colors">+</button>
+                  </div>
+                  <input id="extrusionMotor3Slider" type="range" min="0" max="5000" step="10" value="2500" class="slider-field w-full mt-2">
                 </div>
               </div>
             </section>

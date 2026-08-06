@@ -7,15 +7,15 @@
 // ============================================================
 
 const defaultConfig = {
-  guidPosition: 50,
-  motor1Speed: 3000,
-  motor2Speed: 3000,
-  motor3Speed: 3000,
+  guidPosition: 0,
+  motor1Speed: 2500,
+  motor2Speed: 1250,
+  motor3Speed: 2500,
   sensorAngleMin: 0,
-  sensorAngleMax: 180,
+  sensorAngleMax: 360,
   filamentDiameterMin: 1.65,
   filamentDiameterMax: 1.85,
-  spoolerWidth: 80
+  spoolerWidth: 45
 };
 
 let extruderConfig = { ...defaultConfig };
@@ -29,8 +29,8 @@ const simulationState = {
   motor1Current: 0,
   motor2Current: 0,
   motor3Current: 0,
-  sensorAngleCurrent: 0,
-  guidPositionCurrent: 50,
+  sensorAngleCurrent: 90,
+  guidPositionCurrent: 0,
   filamentDiameterCurrent: 1.75
 };
 
@@ -39,7 +39,7 @@ let diameterChart = null;
 const chartData = {
   labels: [],
   values: [],
-  maxPoints: 120
+  maxPoints: 100
 };
 
 // ============================================================
@@ -73,6 +73,22 @@ function initializeEventListeners() {
   // Guide Position - Initial Parameters
   const guideInput = document.getElementById('guidePositionInput');
   const guideSlider = document.getElementById('guidePositionSlider');
+  const guideDecrementBtn = document.getElementById('guidePositionDecrement');
+  const guideIncrementBtn = document.getElementById('guidePositionIncrement');
+
+  guideDecrementBtn.addEventListener('click', () => {
+    const value = Math.max(-100, parseFloat(guideInput.value) - 0.1);
+    guideInput.value = value.toFixed(1);
+    guideInput.dispatchEvent(new Event('input'));
+  });
+
+  guideIncrementBtn.addEventListener('click', () => {
+    const value = Math.min(100, parseFloat(guideInput.value) + 0.1);
+    guideInput.value = value.toFixed(1);
+    guideInput.dispatchEvent(new Event('input'));
+  });
+
+  
   guideInput.addEventListener('input', (e) => {
     const value = parseFloat(e.target.value) || 0;
     guideSlider.value = value;
@@ -84,41 +100,30 @@ function initializeEventListeners() {
     extruderConfig.guidPosition = value;
   });
 
-  // Guide Position - Start Extrusion
-  const extrusionGuideInput = document.getElementById('extrusionGuidePositionInput');
-  const extrusionGuideSlider = document.getElementById('extrusionGuidePositionSlider');
-  extrusionGuideInput.addEventListener('input', (e) => {
-    const value = parseFloat(e.target.value) || 0;
-    extrusionGuideSlider.value = value;
-    extruderConfig.guidPosition = value;
+  const motor1Input = document.getElementById('motor1Input');
+  const motor1Slider = document.getElementById('motor1Slider');
+  motor1Input.addEventListener('input', (e) => {
+    const value = Math.max(0, Math.min(5000, parseFloat(e.target.value) || 0));
+    motor1Slider.value = value;
+    extruderConfig.motor1Speed = value;
   });
-  extrusionGuideSlider.addEventListener('input', (e) => {
+  motor1Slider.addEventListener('input', (e) => {
     const value = parseFloat(e.target.value);
-    extrusionGuideInput.value = value;
-    extruderConfig.guidPosition = value;
+    motor1Input.value = value;
+    extruderConfig.motor1Speed = value;
   });
-
-  // Motor Speed Inputs and Sliders
-  for (let motor = 1; motor <= 3; motor++) {
-    const input = document.getElementById(`motor${motor}Input`);
-    const slider = document.getElementById(`motor${motor}Slider`);
-    const display = document.getElementById(`motor${motor}Display`);
-    const motorKey = `motor${motor}Speed`;
-
-    input.addEventListener('input', (e) => {
-      const value = Math.max(0, Math.min(5000, parseFloat(e.target.value) || 0));
-      slider.value = value;
-      display.textContent = `${value} RPM`;
-      extruderConfig[motorKey] = value;
-    });
-
-    slider.addEventListener('input', (e) => {
-      const value = parseFloat(e.target.value);
-      input.value = value;
-      display.textContent = `${value} RPM`;
-      extruderConfig[motorKey] = value;
-    });
-  }
+  const motor3Input = document.getElementById('motor3Input');
+  const motor3Slider = document.getElementById('motor3Slider');
+  motor3Input.addEventListener('input', (e) => {
+    const value = Math.max(0, Math.min(5000, parseFloat(e.target.value) || 0));
+    motor3Slider.value = value;
+    extruderConfig.motor3Speed = value;
+  });
+  motor3Slider.addEventListener('input', (e) => {
+    const value = parseFloat(e.target.value);
+    motor3Input.value = value;
+    extruderConfig.motor3Speed = value;
+  });
 
   // Motor Increment/Decrement Buttons
   document.querySelectorAll('.motor-decrement').forEach(btn => {
@@ -144,6 +149,10 @@ function initializeEventListeners() {
   // Sensor Angles
   const sensorMinInput = document.getElementById('sensorAngleMinInput');
   const sensorMinSlider = document.getElementById('sensorAngleMinSlider');
+  const sensorAngleMinDecrementBtn = document.getElementById('sensorAngleMinDecrement');
+  const sensorAngleMinIncrementBtn = document.getElementById('sensorAngleMinIncrement');
+
+
   sensorMinInput.addEventListener('input', (e) => {
     const value = parseFloat(e.target.value) || 0;
     sensorMinSlider.value = value;
@@ -155,8 +164,23 @@ function initializeEventListeners() {
     extruderConfig.sensorAngleMin = value;
   });
 
+  sensorAngleMinDecrementBtn.addEventListener('click', () => {
+    const value = Math.max(0, parseFloat(sensorMinInput.value) - 1);
+    sensorMinInput.value = value;
+    sensorMinInput.dispatchEvent(new Event('input'));
+  });
+
+  sensorAngleMinIncrementBtn.addEventListener('click', () => {
+    const value = Math.min(360, parseFloat(sensorMinInput.value) + 1);
+    sensorMinInput.value = value;
+    sensorMinInput.dispatchEvent(new Event('input'));
+  });
+
   const sensorMaxInput = document.getElementById('sensorAngleMaxInput');
   const sensorMaxSlider = document.getElementById('sensorAngleMaxSlider');
+  const sensorAngleMaxDecrementBtn = document.getElementById('sensorAngleMaxDecrement');
+  const sensorAngleMaxIncrementBtn = document.getElementById('sensorAngleMaxIncrement');
+
   sensorMaxInput.addEventListener('input', (e) => {
     const value = parseFloat(e.target.value) || 0;
     sensorMaxSlider.value = value;
@@ -168,32 +192,176 @@ function initializeEventListeners() {
     extruderConfig.sensorAngleMax = value;
   });
 
+  sensorAngleMaxDecrementBtn.addEventListener('click', () => {
+    const value = Math.max(0, parseFloat(sensorMaxInput.value) - 1);
+    sensorMaxInput.value = value;
+    sensorMaxInput.dispatchEvent(new Event('input'));
+  });
+
+  sensorAngleMaxIncrementBtn.addEventListener('click', () => {
+    const value = Math.min(360, parseFloat(sensorMaxInput.value) + 1);
+    sensorMaxInput.value = value;
+    sensorMaxInput.dispatchEvent(new Event('input'));
+  });
+
   // Filament Tolerances
-  document.getElementById('filamentDiameterMinInput').addEventListener('input', (e) => {
-    extruderConfig.filamentDiameterMin = parseFloat(e.target.value) || 1.65;
+  const filamentDiameterMinInput = document.getElementById('filamentDiameterMinInput');
+  const filamentDiameterMaxInput = document.getElementById('filamentDiameterMaxInput');
+  const filamentDiameterMinSlider = document.getElementById('filamentDiameterMinSlider');
+  const filamentDiameterMaxSlider = document.getElementById('filamentDiameterMaxSlider');
+  const filamentDiameterMinDecrementBtn = document.getElementById('filamentDiameterMinDecrement');
+  const filamentDiameterMinIncrementBtn = document.getElementById('filamentDiameterMinIncrement');
+  const filamentDiameterMaxDecrementBtn = document.getElementById('filamentDiameterMaxDecrement');
+  const filamentDiameterMaxIncrementBtn = document.getElementById('filamentDiameterMaxIncrement');
+
+  filamentDiameterMinInput.addEventListener('input', (e) => {
+    const value = parseFloat(e.target.value) || 1.65;
+    filamentDiameterMinSlider.value = value;
+    extruderConfig.filamentDiameterMin = value;
     updateChartWarningBands();
   });
 
-  document.getElementById('filamentDiameterMaxInput').addEventListener('input', (e) => {
-    extruderConfig.filamentDiameterMax = parseFloat(e.target.value) || 1.85;
+  filamentDiameterMaxInput.addEventListener('input', (e) => {
+    const value = parseFloat(e.target.value) || 1.85;
+    filamentDiameterMaxSlider.value = value;
+    extruderConfig.filamentDiameterMax = value;
     updateChartWarningBands();
+  });
+
+  filamentDiameterMinSlider.addEventListener('input', (e) => {
+    const value = parseFloat(e.target.value);
+    filamentDiameterMinInput.value = value;
+    extruderConfig.filamentDiameterMin = value;
+    updateChartWarningBands();
+  });
+
+  filamentDiameterMaxSlider.addEventListener('input', (e) => {
+    const value = parseFloat(e.target.value);
+    filamentDiameterMaxInput.value = value;
+    extruderConfig.filamentDiameterMax = value;
+    updateChartWarningBands();
+  });
+
+  filamentDiameterMinDecrementBtn.addEventListener('click', () => {
+    const value = Math.max(1.60, parseFloat(filamentDiameterMinInput.value) - 0.01);
+    filamentDiameterMinInput.value = value;
+    filamentDiameterMinInput.dispatchEvent(new Event('input'));
+  });
+
+  filamentDiameterMinIncrementBtn.addEventListener('click', () => {
+    const value = Math.min(1.75, parseFloat(filamentDiameterMinInput.value) + 0.01);
+    filamentDiameterMinInput.value = value;
+    filamentDiameterMinInput.dispatchEvent(new Event('input'));
+  });
+
+  filamentDiameterMaxDecrementBtn.addEventListener('click', () => {
+    const value = Math.max(1.75, parseFloat(filamentDiameterMaxInput.value) - 0.01);
+    filamentDiameterMaxInput.value = value;
+    filamentDiameterMaxInput.dispatchEvent(new Event('input'));
+  });
+
+  filamentDiameterMaxIncrementBtn.addEventListener('click', () => {
+    const value = Math.min(1.90, parseFloat(filamentDiameterMaxInput.value) + 0.01);
+    filamentDiameterMaxInput.value = value;
+    filamentDiameterMaxInput.dispatchEvent(new Event('input'));
   });
 
   // Spooler Width
-  document.getElementById('spoolerWidthInput').addEventListener('input', (e) => {
+  const spoolerWidthInput = document.getElementById('spoolerWidthInput');
+  const spoolerWidthSlider = document.getElementById('spoolerWidthSlider');
+  const spoolerWidthDecrementBtn = document.getElementById('spoolerWidthDecrement');
+  const spoolerWidthIncrementBtn = document.getElementById('spoolerWidthIncrement');
+  spoolerWidthInput.addEventListener('input', (e) => {
     extruderConfig.spoolerWidth = parseFloat(e.target.value) || 80;
   });
 
+  spoolerWidthSlider.addEventListener('input', (e) => {
+    const value = parseFloat(e.target.value);
+    spoolerWidthInput.value = value;
+    extruderConfig.spoolerWidth = value;
+  });
+
+  spoolerWidthDecrementBtn.addEventListener('click', () => {
+    const value = Math.max(30, parseFloat(spoolerWidthInput.value) - 1);
+    spoolerWidthInput.value = value;
+    spoolerWidthSlider.value = value;
+    spoolerWidthInput.dispatchEvent(new Event('input'));
+  });
+
+  spoolerWidthIncrementBtn.addEventListener('click', () => {
+    const value = Math.min(100, parseFloat(spoolerWidthInput.value) + 1);
+    spoolerWidthInput.value = value;
+    spoolerWidthSlider.value = value;
+    spoolerWidthInput.dispatchEvent(new Event('input'));
+  });
+
+  const extrusionMotor1Input = document.getElementById('extrusionMotor1Input');
+  const extrusionMotor1Slider = document.getElementById('extrusionMotor1Slider');
+  const extrusionMotor3Input = document.getElementById('extrusionMotor3Input');
+  const extrusionMotor3Slider = document.getElementById('extrusionMotor3Slider');
+
   // Extrusion Motor Speed Inputs
-  document.getElementById('extrusionMotor1Input').addEventListener('input', (e) => {
+  extrusionMotor1Input.addEventListener('input', (e) => {
     const value = Math.max(0, Math.min(5000, parseFloat(e.target.value) || 0));
+    extrusionMotor1Slider.value = value;
     extruderConfig.motor1Speed = value;
   });
 
-  document.getElementById('extrusionMotor2Input').addEventListener('input', (e) => {
+  extrusionMotor3Input.addEventListener('input', (e) => {
     const value = Math.max(0, Math.min(5000, parseFloat(e.target.value) || 0));
-    extruderConfig.motor2Speed = value;
+    extrusionMotor3Slider.value = value;
+    extruderConfig.motor3Speed = value;
   });
+
+  extrusionMotor1Slider.addEventListener('input', (e) => {
+    const value = Math.max(0, Math.min(5000, parseFloat(e.target.value) || 0));
+    extrusionMotor1Input.value = value;
+    extruderConfig.motor1Speed = value;
+  });
+
+  extrusionMotor3Slider.addEventListener('input', (e) => {
+    const value = Math.max(0, Math.min(5000, parseFloat(e.target.value) || 0));
+    extrusionMotor3Input.value = value;
+    extruderConfig.motor3Speed = value;
+  });
+
+  const extrusionMotor1DecrementBtn = document.getElementById('extrusionMotor1Decrement');
+  const extrusionMotor1IncrementBtn = document.getElementById('extrusionMotor1Increment');
+  const extrusionMotor3DecrementBtn = document.getElementById('extrusionMotor3Decrement');
+  const extrusionMotor3IncrementBtn = document.getElementById('extrusionMotor3Increment');
+
+  extrusionMotor1DecrementBtn.addEventListener('click', () => {
+    const value = Math.max(0, parseFloat(extrusionMotor1Input.value) - 10);
+    extrusionMotor1Input.value = value;
+    extrusionMotor1Input.dispatchEvent(new Event('input'));
+    extrusionMotor1Slider.value = value;
+    extruderConfig.motor1Speed = value;
+  });
+
+  extrusionMotor1IncrementBtn.addEventListener('click', () => {
+    const value = Math.min(5000, parseFloat(extrusionMotor1Input.value) + 10);
+    extrusionMotor1Input.value = value;
+    extrusionMotor1Input.dispatchEvent(new Event('input'));
+    extrusionMotor1Slider.value = value;
+    extruderConfig.motor1Speed = value;
+  });
+
+  extrusionMotor3DecrementBtn.addEventListener('click', () => {
+    const value = Math.max(0, parseFloat(extrusionMotor3Input.value) - 10);
+    extrusionMotor3Input.value = value;
+    extrusionMotor3Input.dispatchEvent(new Event('input'));
+    extrusionMotor3Slider.value = value;
+    extruderConfig.motor3Speed = value;
+  });
+
+  extrusionMotor3IncrementBtn.addEventListener('click', () => {
+    const value = Math.min(5000, parseFloat(extrusionMotor3Input.value) + 10);
+    extrusionMotor3Input.value = value;
+    extrusionMotor3Input.dispatchEvent(new Event('input'));
+    extrusionMotor3Slider.value = value;
+    extruderConfig.motor3Speed = value;
+  });
+
 
   // Configuration Management
   document.getElementById('saveProfileBtn').addEventListener('click', saveConfigProfile);
@@ -229,10 +397,9 @@ function switchView(view) {
 }
 
 function updateExtrusionViewFromConfig() {
-  document.getElementById('extrusionGuidePositionInput').value = extruderConfig.guidPosition;
-  document.getElementById('extrusionGuidePositionSlider').value = extruderConfig.guidPosition;
+  
   document.getElementById('extrusionMotor1Input').value = extruderConfig.motor1Speed;
-  document.getElementById('extrusionMotor2Input').value = extruderConfig.motor2Speed;
+  document.getElementById('extrusionMotor3Input').value = extruderConfig.motor3Speed;
 }
 
 // ============================================================
@@ -318,24 +485,26 @@ function updateUIFromState() {
   document.getElementById('guidePositionInput').value = extruderConfig.guidPosition;
   document.getElementById('guidePositionSlider').value = extruderConfig.guidPosition;
 
-  for (let motor = 1; motor <= 3; motor++) {
-    const input = document.getElementById(`motor${motor}Input`);
-    const slider = document.getElementById(`motor${motor}Slider`);
-    const display = document.getElementById(`motor${motor}Display`);
-    const value = extruderConfig[`motor${motor}Speed`];
-    input.value = value;
-    slider.value = value;
-    display.textContent = `${value} RPM`;
-  }
-
+  const motor1input = document.getElementById('motor1Input');
+  const motor1slider = document.getElementById('motor1Slider');
+  motor1input.value = extruderConfig.motor1Speed;
+  motor1slider.value = extruderConfig.motor1Speed;
+  const motor3input = document.getElementById('motor3Input');
+  const motor3slider = document.getElementById('motor3Slider');
+  motor3input.value = extruderConfig.motor3Speed;
+  motor3slider.value = extruderConfig.motor3Speed;
+ 
   document.getElementById('sensorAngleMinInput').value = extruderConfig.sensorAngleMin;
   document.getElementById('sensorAngleMinSlider').value = extruderConfig.sensorAngleMin;
   document.getElementById('sensorAngleMaxInput').value = extruderConfig.sensorAngleMax;
   document.getElementById('sensorAngleMaxSlider').value = extruderConfig.sensorAngleMax;
 
   document.getElementById('filamentDiameterMinInput').value = extruderConfig.filamentDiameterMin;
+  document.getElementById('filamentDiameterMinSlider').value = extruderConfig.filamentDiameterMin;
   document.getElementById('filamentDiameterMaxInput').value = extruderConfig.filamentDiameterMax;
+  document.getElementById('filamentDiameterMaxSlider').value = extruderConfig.filamentDiameterMax;
   document.getElementById('spoolerWidthInput').value = extruderConfig.spoolerWidth;
+  document.getElementById('spoolerWidthSlider').value = extruderConfig.spoolerWidth;
 }
 
 // ============================================================
@@ -354,9 +523,6 @@ function toggleExtrusion() {
   chartData.values = [];
   indicator.innerHTML =
     '<i data-lucide="alert-circle" class="w-4 h-4 text-emerald-400"></i><span class="text-xs font-semibold text-emerald-300">Running</span>';
-  document.getElementById('quickStatStatus').textContent = 'Running';
-  document.getElementById('quickStatStatus').classList.remove('text-red-400');
-  document.getElementById('quickStatStatus').classList.add('text-emerald-400');
   lucide.createIcons();
   } 
 function emergencyStop() {
@@ -399,7 +565,6 @@ function startSimulationLoop() {
       updateSimulation();
       updateTelemetry();
       updateChart();
-      updateQuickStats();
     }
     requestAnimationFrame(update);
   }
@@ -408,72 +573,29 @@ function startSimulationLoop() {
 }
 
 function updateSimulation() {
-  const elapsed = (Date.now() - simulationStartTime) / 1000;
+  // Simulate motor currents based on speeds
+  simulationState.motor1Current = extruderConfig.motor1Speed;
+  simulationState.motor2Current = extruderConfig.motor3Speed/2;
+  simulationState.motor3Current = extruderConfig.motor3Speed;
+  simulationState.sensorAngleCurrent = (extruderConfig.sensorAngleMin + extruderConfig.sensorAngleMax) / 2;
+  simulationState.filamentDiameterCurrent = Math.random() * (extruderConfig.filamentDiameterMax - extruderConfig.filamentDiameterMin) + extruderConfig.filamentDiameterMin;
 
-  // Smooth motor speed ramp-up using easing function
-  const easing = Math.min(elapsed / 3, 1); // 3 second ramp-up
-
-  // Simulate smooth motor speed variations
-  const motor1Target = extruderConfig.motor1Speed * easing;
-  const motor2Target = extruderConfig.motor2Speed * easing;
-  const motor3Target = extruderConfig.motor3Speed * easing;
-
-  // Smooth interpolation (exponential smoothing)
-  simulationState.motor1Current = lerp(simulationState.motor1Current, motor1Target, 0.1);
-  simulationState.motor2Current = lerp(simulationState.motor2Current, motor2Target, 0.1);
-  simulationState.motor3Current = lerp(simulationState.motor3Current, motor3Target, 0.1);
-
-  // Simulate sensor angle variation
-  const angleRange = extruderConfig.sensorAngleMax - extruderConfig.sensorAngleMin;
-  simulationState.sensorAngleCurrent =
-    extruderConfig.sensorAngleMin + angleRange * (0.5 + 0.3 * Math.sin(elapsed * 0.5));
-
-  // Guide position with slight noise
-  simulationState.guidPositionCurrent = extruderConfig.guidPosition + (Math.random() - 0.5) * 2;
-
-  // Filament diameter with realistic noise fluctuation
-  const baseDiameter =
-    (extruderConfig.filamentDiameterMin + extruderConfig.filamentDiameterMax) / 2;
-  const variation =
-    (extruderConfig.filamentDiameterMax - extruderConfig.filamentDiameterMin) / 3;
-  const noise =
-    Math.sin(elapsed * 1.5) * 0.02 +
-    Math.sin(elapsed * 0.7) * 0.015 +
-    (Math.random() - 0.5) * 0.01 * easing;
-  simulationState.filamentDiameterCurrent = baseDiameter + variation * Math.sin(elapsed * 0.3) + noise;
-
-  // Clamp to realistic range
-  simulationState.filamentDiameterCurrent = Math.max(
-    1.6,
-    Math.min(1.9, simulationState.filamentDiameterCurrent)
-  );
 }
 
-function lerp(current, target, factor) {
-  return current + (target - current) * factor;
-}
+
 
 function updateTelemetry() {
   document.getElementById('telemetryMotor1').textContent = Math.round(simulationState.motor1Current);
   document.getElementById('telemetryMotor2').textContent = Math.round(simulationState.motor2Current);
   document.getElementById('telemetryMotor3').textContent = Math.round(simulationState.motor3Current);
   document.getElementById('telemetrySensorAngle').textContent =
-    Math.round(simulationState.sensorAngleCurrent * 10) / 10 + '°';
+    simulationState.sensorAngleCurrent + '°';
   document.getElementById('telemetryGuidePosition').textContent =
-    Math.round(simulationState.guidPositionCurrent * 10) / 10;
+    simulationState.guidPositionCurrent ;
   document.getElementById('telemetryFilamentDiameter').textContent =
     simulationState.filamentDiameterCurrent.toFixed(2);
 }
 
-function updateQuickStats() {
-  const avgMotorSpeed = Math.round(
-    (simulationState.motor1Current + simulationState.motor2Current + simulationState.motor3Current) /
-      3
-  );
-  document.getElementById('quickStatMotorSpeed').textContent = avgMotorSpeed + ' RPM';
-  document.getElementById('quickStatFilament').textContent =
-    simulationState.filamentDiameterCurrent.toFixed(2) + ' mm';
-}
 
 // ============================================================
 // CHARTING
@@ -596,6 +718,7 @@ function updateChart() {
   diameterChart.data.datasets[0].data = chartData.values;
   diameterChart.data.datasets[1].data = minThreshold;
   diameterChart.data.datasets[2].data = maxThreshold;
+  diameterChart.options.scales.x.ticks.display = false;
   diameterChart.update('none');
 }
 
