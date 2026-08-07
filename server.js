@@ -1,11 +1,11 @@
-require('dotenv').config({ path: '.env.local' });
+//require('dotenv').config({ path: '.env.local' });
 const express = require('express');
 const path = require('path');
 const app = express();
 
 // Middleware
 app.use(express.json());
-
+/*
 const supabase = require('./lib/supabase');
 
 app.get('/api/test-supabase', async (req, res) => {
@@ -20,7 +20,7 @@ app.get('/api/test-supabase', async (req, res) => {
     });
 
 });
-
+*/
 app.use(express.static(path.join(__dirname, 'interface')));
 
 // Health check endpoint
@@ -38,10 +38,10 @@ app.use((err, req, res, next) => {
   console.error('Error:', err);
   res.status(500).json({ error: 'internal Server Error' });
 });
-
+/*
 const PORT = 3007;
 app.listen(PORT, () => {
   console.log(process.env.NEXT_PUBLIC_SUPABASE_URL);
 });
-
+*/
 //module.exports = app;
