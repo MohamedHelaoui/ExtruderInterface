@@ -1,10 +1,27 @@
+require('dotenv').config({ path: '.env.local' });
 const express = require('express');
 const path = require('path');
 const app = express();
 
 // Middleware
 app.use(express.json());
-app.use(express.static(path.join(__dirname, 'Interface')));
+
+const supabase = require('./lib/supabase');
+
+app.get('/api/test-supabase', async (req, res) => {
+
+    const { data, error } = await supabase
+        .from('recipes')
+        .select('*');
+
+    res.json({
+        data,
+        error
+    });
+
+});
+
+app.use(express.static(path.join(__dirname, 'interface')));
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
@@ -13,7 +30,7 @@ app.get('/api/health', (req, res) => {
 
 // Serve index.html for all routes (SPA behavior)
 app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, 'Interface', 'index.html'));
+  res.sendFile(path.join(__dirname, 'interface', 'index.html'));
 });
 
 // Error handling middleware
@@ -21,15 +38,10 @@ app.use((err, req, res, next) => {
   console.error('Error:', err);
   res.status(500).json({ error: 'internal Server Error' });
 });
-/*
-const PORT = 3000;
+
+const PORT = 3007;
 app.listen(PORT, () => {
-  console.log(`
-╔════════════════════════════════════════════╗
-║   INDUSTRIAL EXTRUDER HMI                  ║
-║   Server running on http://localhost:3000  ║
-╚════════════════════════════════════════════╝
-  `);
+  console.log(process.env.NEXT_PUBLIC_SUPABASE_URL);
 });
-*/
-module.exports = app;
+
+//module.exports = app;
