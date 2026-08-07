@@ -44,4 +44,4 @@ app.listen(PORT, () => {
   console.log(process.env.NEXT_PUBLIC_SUPABASE_URL);
 });
 */
-//module.exports = app;
+module.exports = app;
