@@ -3,7 +3,7 @@
   "rewrites": [
     {
       "source": "/",
-      "destination": "/interface/index.html"
+      "destination": "/api/index.js"
     }
   ]
 }
