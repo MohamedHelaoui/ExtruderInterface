@@ -65,7 +65,7 @@ app.delete('/api/profiles/:name', async (req, res) => {
   res.json({ ok: true });
 });
 
-app.use(express.static(path.join(__dirname, 'interface')));
+app.use(express.static(path.join(__dirname, 'Interface')));
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
@@ -74,7 +74,7 @@ app.get('/api/health', (req, res) => {
 
 // Serve index.html for all routes (SPA behavior)
 app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, 'interface', 'index.html'));
+  res.sendFile(path.join(__dirname, 'Interface', 'index.html'));
 });
 
 // Error handling middleware
