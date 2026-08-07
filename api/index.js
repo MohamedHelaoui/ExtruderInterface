@@ -5,7 +5,7 @@ const app = express();
 
 app.use(express.json());
 
-app.use(express.static(path.join(process.cwd(), "interface")));
+app.use(express.static(path.join(process.cwd(), "Interface")));
 
 app.get("/api/health", (req, res) => {
   res.json({
@@ -16,7 +16,7 @@ app.get("/api/health", (req, res) => {
 
 app.get("*", (req, res) => {
   res.sendFile(
-    path.join(process.cwd(), "interface", "index.html")
+    path.join(process.cwd(), "Interface", "index.html")
   );
 });
 
