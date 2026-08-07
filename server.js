@@ -5,9 +5,21 @@ const app = express();
 
 // Middleware
 app.use(express.json());
-const supabase = require('./lib/supabase');
+const { ensureSupabase, isSupabaseConfigured } = require('./lib/supabase');
+
+function getSupabaseOrFail(res) {
+  if (!isSupabaseConfigured) {
+    res.status(500).json({ error: 'Supabase environment variables are missing' });
+    return null;
+  }
+
+  return ensureSupabase();
+}
 
 app.get('/api/profiles', async (req, res) => {
+  const supabase = getSupabaseOrFail(res);
+  if (!supabase) return;
+
   const { data, error } = await supabase
     .from('extruder_profiles')
     .select('name, config, created_at, updated_at')
@@ -21,6 +33,9 @@ app.get('/api/profiles', async (req, res) => {
 });
 
 app.post('/api/profiles', async (req, res) => {
+  const supabase = getSupabaseOrFail(res);
+  if (!supabase) return;
+
   const { name, config } = req.body || {};
 
   if (!name || typeof name !== 'string') {
@@ -51,6 +66,9 @@ app.post('/api/profiles', async (req, res) => {
 });
 
 app.delete('/api/profiles/:name', async (req, res) => {
+  const supabase = getSupabaseOrFail(res);
+  if (!supabase) return;
+
   const profileName = req.params.name;
 
   const { error } = await supabase
