@@ -23,6 +23,7 @@ let simulationRunning = false;
 let simulationStartTime = 0;
 let systemStartTime = 0;
 let lastUpdateTime = 0;
+let profileCache = [];
 
 // Simulation state (read-only telemetry)
 const simulationState = {
@@ -406,65 +407,122 @@ function updateExtrusionViewFromConfig() {
 // CONFIGURATION PERSISTENCE
 // ============================================================
 
-function saveConfigProfile() {
+async function saveConfigProfile() {
   const profileName = document.getElementById('profileNameInput').value.trim();
   if (!profileName) {
     alert('Please enter a profile name');
     return;
   }
 
-  const profiles = JSON.parse(localStorage.getItem('extruderProfiles') || '{}');
-  profiles[profileName] = { ...extruderConfig };
-  localStorage.setItem('extruderProfiles', JSON.stringify(profiles));
-  document.getElementById('profileNameInput').value = '';
-  updateProfilesList();
+  try {
+    const response = await fetch('/api/profiles', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        name: profileName,
+        config: { ...extruderConfig }
+      })
+    });
+
+    const payload = await response.json();
+    if (!response.ok) {
+      throw new Error(payload.error || 'Failed to save profile');
+    }
+
+    document.getElementById('profileNameInput').value = '';
+    await updateProfilesList();
+  } catch (error) {
+    alert(error.message);
+  }
 }
 
 function loadConfigProfile(profileName) {
-  const profiles = JSON.parse(localStorage.getItem('extruderProfiles') || '{}');
-  if (profiles[profileName]) {
-    extruderConfig = { ...profiles[profileName] };
-    updateUIFromState();
-    updateProfilesList();
-  }
-}
-
-function deleteConfigProfile(profileName) {
-  if (!confirm(`Delete profile "${profileName}"?`)) return;
-  const profiles = JSON.parse(localStorage.getItem('extruderProfiles') || '{}');
-  delete profiles[profileName];
-  localStorage.setItem('extruderProfiles', JSON.stringify(profiles));
-  updateProfilesList();
-}
-
-function updateProfilesList() {
-  const profilesList = document.getElementById('profilesList');
-  const profiles = JSON.parse(localStorage.getItem('extruderProfiles') || '{}');
-  const profileNames = Object.keys(profiles);
-
-  if (profileNames.length === 0) {
-    profilesList.innerHTML = '<p class="text-xs text-slate-400">No saved profiles yet</p>';
+  const profile = profileCache.find((item) => item.name === profileName);
+  if (!profile) {
+    alert('Profile not found');
     return;
   }
 
-  profilesList.innerHTML = profileNames
-    .map(
-      (name) => `
-    <div class="profile-item">
-      <span class="text-sm font-medium">${name}</span>
-      <div class="flex gap-1">
-        <button class="btn-load" onclick="loadConfigProfile('${name}')">Load</button>
-        <button class="btn-delete" onclick="deleteConfigProfile('${name}')">Delete</button>
-      </div>
-    </div>
-  `
-    )
-    .join('');
+  extruderConfig = { ...profile.config };
+  updateUIFromState();
+  updateProfilesList();
+}
+
+async function deleteConfigProfile(profileName) {
+  if (!confirm(`Delete profile "${profileName}"?`)) return;
+
+  try {
+    const response = await fetch(`/api/profiles/${encodeURIComponent(profileName)}`, {
+      method: 'DELETE'
+    });
+
+    const payload = await response.json();
+    if (!response.ok) {
+      throw new Error(payload.error || 'Failed to delete profile');
+    }
+
+    await updateProfilesList();
+  } catch (error) {
+    alert(error.message);
+  }
 }
 
 function loadConfigFromStorage() {
-  const profiles = JSON.parse(localStorage.getItem('extruderProfiles') || '{}');
   updateProfilesList();
+}
+
+async function fetchProfiles() {
+  const response = await fetch('/api/profiles');
+  const payload = await response.json();
+
+  if (!response.ok) {
+    throw new Error(payload.error || 'Failed to load profiles');
+  }
+
+  profileCache = payload.data || [];
+  return profileCache;
+}
+
+async function updateProfilesList() {
+  const profilesList = document.getElementById('profilesList');
+  try {
+    const profiles = await fetchProfiles();
+
+    if (profiles.length === 0) {
+      profilesList.innerHTML = '<p class="text-xs text-slate-400">No saved profiles yet</p>';
+      return;
+    }
+
+    profilesList.innerHTML = profiles
+      .map(
+        (profile) => `
+    <div class="profile-item flex items-center justify-between gap-3">
+      <span class="text-sm font-medium">${profile.name}</span>
+      <div class="flex gap-1">
+        <button class="btn-load" data-profile-action="load" data-profile-name="${encodeURIComponent(profile.name)}">Load</button>
+        <button class="btn-delete" data-profile-action="delete" data-profile-name="${encodeURIComponent(profile.name)}">Delete</button>
+      </div>
+    </div>
+  `
+      )
+      .join('');
+
+    profilesList.querySelectorAll('[data-profile-action="load"]').forEach((button) => {
+      button.addEventListener('click', () => {
+        loadConfigProfile(decodeURIComponent(button.dataset.profileName || ''));
+      });
+    });
+
+    profilesList.querySelectorAll('[data-profile-action="delete"]').forEach((button) => {
+      button.addEventListener('click', () => {
+        deleteConfigProfile(decodeURIComponent(button.dataset.profileName || ''));
+      });
+    });
+  } catch (error) {
+    profilesList.innerHTML = `<p class="text-xs text-red-400">${error.message}</p>`;
+  }
 }
 
 function resetToDefaults() {
@@ -513,10 +571,11 @@ function updateUIFromState() {
 
 function toggleExtrusion() {
   simulationRunning = true;
-  const StartStopBtn = document.getElementById('startStopBtn');
-  const EmergencyStopBtn = document.getElementById('emergencyStopBtn');
-  StartStopBtn.classList.add('hidden');
-  EmergencyStopBtn.classList.remove('hidden');
+  const startStopBtn = document.getElementById('startStopBtn');
+  const emergencyStopBtn = document.getElementById('emergencyStopBtn');
+  startStopBtn.classList.add('hidden');
+  emergencyStopBtn.classList.remove('hidden');
+
   const indicator = document.getElementById('emergencyStopIndicator');
   simulationStartTime = Date.now();
   chartData.labels = [];
@@ -524,18 +583,19 @@ function toggleExtrusion() {
   indicator.innerHTML =
     '<i data-lucide="alert-circle" class="w-4 h-4 text-emerald-400"></i><span class="text-xs font-semibold text-emerald-300">Running</span>';
   lucide.createIcons();
-  } 
+}
+
 function emergencyStop() {
   simulationRunning = false;
   simulationState.motor1Current = 0;
   simulationState.motor2Current = 0;
   simulationState.motor3Current = 0;
-  const StartStopBtn = document.getElementById('startStopBtn');
-  const EmergencyStopBtn = document.getElementById('emergencyStopBtn');
 
-  StartStopBtn.classList.remove('hidden');
-  EmergencyStopBtn.classList.add('hidden');
-  
+  const startStopBtn = document.getElementById('startStopBtn');
+  const emergencyStopBtn = document.getElementById('emergencyStopBtn');
+  startStopBtn.classList.remove('hidden');
+  emergencyStopBtn.classList.add('hidden');
+
   const indicator = document.getElementById('emergencyStopIndicator');
   indicator.innerHTML =
     '<i data-lucide="alert-circle" class="w-4 h-4 text-red-400"></i><span class="text-xs font-semibold text-red-300">Stop Activated</span>';
@@ -544,6 +604,7 @@ function emergencyStop() {
       '<i data-lucide="alert-circle" class="w-4 h-4 text-slate-400"></i><span class="text-xs font-semibold text-slate-300">Ready</span>';
     lucide.createIcons();
   }, 5000);
+
   document.getElementById('quickStatStatus').textContent = 'Stopped';
   document.getElementById('quickStatStatus').classList.remove('text-emerald-400');
   document.getElementById('quickStatStatus').classList.add('text-red-400');
@@ -556,7 +617,7 @@ function emergencyStop() {
 
 function startSimulationLoop() {
   let lastUpdateTime = Date.now();
-  const updateInterval = 100; // Update every 100ms
+  const updateInterval = 100;
 
   function update() {
     const now = Date.now();
@@ -573,29 +634,23 @@ function startSimulationLoop() {
 }
 
 function updateSimulation() {
-  // Simulate motor currents based on speeds
   simulationState.motor1Current = extruderConfig.motor1Speed;
-  simulationState.motor2Current = extruderConfig.motor3Speed/2;
+  simulationState.motor2Current = extruderConfig.motor3Speed / 2;
   simulationState.motor3Current = extruderConfig.motor3Speed;
   simulationState.sensorAngleCurrent = (extruderConfig.sensorAngleMin + extruderConfig.sensorAngleMax) / 2;
-  simulationState.filamentDiameterCurrent = Math.random() * (extruderConfig.filamentDiameterMax - extruderConfig.filamentDiameterMin) + extruderConfig.filamentDiameterMin;
-
+  simulationState.filamentDiameterCurrent =
+    Math.random() * (extruderConfig.filamentDiameterMax - extruderConfig.filamentDiameterMin) +
+    extruderConfig.filamentDiameterMin;
 }
-
-
 
 function updateTelemetry() {
   document.getElementById('telemetryMotor1').textContent = Math.round(simulationState.motor1Current);
   document.getElementById('telemetryMotor2').textContent = Math.round(simulationState.motor2Current);
   document.getElementById('telemetryMotor3').textContent = Math.round(simulationState.motor3Current);
-  document.getElementById('telemetrySensorAngle').textContent =
-    simulationState.sensorAngleCurrent + '°';
-  document.getElementById('telemetryGuidePosition').textContent =
-    simulationState.guidPositionCurrent ;
-  document.getElementById('telemetryFilamentDiameter').textContent =
-    simulationState.filamentDiameterCurrent.toFixed(2);
+  document.getElementById('telemetrySensorAngle').textContent = simulationState.sensorAngleCurrent + '°';
+  document.getElementById('telemetryGuidePosition').textContent = simulationState.guidPositionCurrent;
+  document.getElementById('telemetryFilamentDiameter').textContent = simulationState.filamentDiameterCurrent.toFixed(2);
 }
-
 
 // ============================================================
 // CHARTING
