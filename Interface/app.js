@@ -6,6 +6,8 @@
 // CONFIGURATION & STATE MANAGEMENT
 // ============================================================
 
+// Marquardt changes 
+
 const defaultConfig = {
   guidPosition: 0,
   motor1Speed: 2500,
