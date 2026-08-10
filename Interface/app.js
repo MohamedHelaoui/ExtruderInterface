@@ -6,7 +6,7 @@
 // CONFIGURATION & STATE MANAGEMENT
 // ============================================================
 
-// Marquardt changes 
+// Marquardt initial changes 
 
 const defaultConfig = {
   guidPosition: 0,
