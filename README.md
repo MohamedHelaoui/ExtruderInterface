@@ -99,17 +99,40 @@ Real-time monitoring and control during extrusion:
 - **State Management**: Client-side JavaScript object
 - **Persistence**: Browser localStorage
 
+## Supabase Integration
+
+To use the cloud profile database with Supabase:
+
+1. Create a Supabase project.
+2. Add a `profiles` table with this schema:
+   - `id` = `bigint` (identity, primary key)
+   - `name` = `text` (unique, not null)
+   - `config` = `jsonb` (not null)
+   - `created_at` = `timestamp with time zone` (default `now()`)
+   - `updated_at` = `timestamp with time zone` (default `now()`)
+3. Add environment variables in Vercel:
+   - `SUPABASE_URL`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+   - or `SUPABASE_ANON_KEY` for simple access (not recommended for production)
+4. Deploy to Vercel.
+
 ## File Structure
 
 ```
 extruder-hmi/
 ├── package.json              # Node.js dependencies & scripts
-├── server.js                 # Express server configuration
-├── public/
-│   ├── index.html           # Main HTML layout
-│   ├── app.js               # Frontend logic & simulation
-│   └── styles.css           # Custom styling
-└── README.md                # This file
+├── README.md                 # Project documentation
+├── server.js                 # Local server startup
+├── vercel.json               # Vercel routing configuration
+├── api/                      # Serverless API handlers
+│   └── index.js              # Express API entrypoint
+├── lib/                      # Shared server-side utilities
+│   └── supabase.js           # Supabase client wrapper
+├── Interface/                # Frontend static app files
+│   ├── index.html            # Main HTML layout
+│   ├── app.js                # Frontend logic & simulation
+│   └── styles.css            # Custom styling
+└── .env.example             # Local environment variable example
 ```
 
 ## Simulation Engine

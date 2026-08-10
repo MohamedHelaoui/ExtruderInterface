@@ -53,6 +53,7 @@ document.addEventListener('DOMContentLoaded', () => {
 function initializeApp() {
   systemStartTime = Date.now();
   loadConfigFromStorage();
+  syncCloudProfiles();
   initializeEventListeners();
   initializeLucideIcons();
   initializeChart();
@@ -365,6 +366,8 @@ function initializeEventListeners() {
 
   // Configuration Management
   document.getElementById('saveProfileBtn').addEventListener('click', saveConfigProfile);
+  document.getElementById('saveCloudProfileBtn').addEventListener('click', saveCloudProfile);
+  document.getElementById('syncCloudProfilesBtn').addEventListener('click', syncCloudProfiles);
   document.getElementById('resetConfigBtn').addEventListener('click', resetToDefaults);
 
   // Extrusion Control
@@ -453,8 +456,36 @@ function updateProfilesList() {
     <div class="profile-item">
       <span class="text-sm font-medium">${name}</span>
       <div class="flex gap-1">
-        <button class="btn-load" onclick="loadConfigProfile('${name}')">Load</button>
-        <button class="btn-delete" onclick="deleteConfigProfile('${name}')">Delete</button>
+        <button class="btn-load" onclick="loadConfigProfile(${JSON.stringify(name)})">Load</button>
+        <button class="btn-delete" onclick="deleteConfigProfile(${JSON.stringify(name)})">Delete</button>
+      </div>
+    </div>
+  `
+    )
+    .join('');
+}
+
+function updateCloudProfilesList(cloudProfiles) {
+  const remoteProfilesList = document.getElementById('remoteProfilesList');
+
+  if (!Array.isArray(cloudProfiles) || cloudProfiles.length === 0) {
+    remoteProfilesList.innerHTML = '<p class="text-xs text-slate-400">No cloud profiles found. Click "Refresh Cloud Profiles".</p>';
+    return;
+  }
+
+  remoteProfilesList.innerHTML = cloudProfiles
+    .map(
+      (profile) => `
+    <div class="profile-item">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <div class="text-sm font-medium text-slate-100">${profile.name}</div>
+          <div class="text-xs text-slate-400">Updated: ${new Date(profile.updated_at).toLocaleString()}</div>
+        </div>
+        <div class="flex gap-1">
+          <button class="btn-load" onclick="loadCloudProfile(${JSON.stringify(profile.name)})">Load</button>
+          <button class="btn-delete" onclick="deleteCloudProfile(${JSON.stringify(profile.name)})">Delete</button>
+        </div>
       </div>
     </div>
   `
@@ -465,6 +496,90 @@ function updateProfilesList() {
 function loadConfigFromStorage() {
   const profiles = JSON.parse(localStorage.getItem('extruderProfiles') || '{}');
   updateProfilesList();
+}
+
+async function saveCloudProfile() {
+  const profileName = document.getElementById('profileNameInput').value.trim();
+  if (!profileName) {
+    alert('Please enter a profile name');
+    return;
+  }
+
+  try {
+    const response = await fetch('/api/profiles', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: profileName, config: extruderConfig })
+    });
+
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.error || 'Failed to save cloud profile');
+    }
+
+    document.getElementById('profileNameInput').value = '';
+    await syncCloudProfiles();
+    alert(`Cloud profile "${profileName}" saved successfully.`);
+  } catch (error) {
+    console.error(error);
+    alert(`Unable to save cloud profile: ${error.message}`);
+  }
+}
+
+async function syncCloudProfiles() {
+  try {
+    const response = await fetch('/api/profiles');
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.error || 'Failed to load cloud profiles');
+    }
+
+    updateCloudProfilesList(result.profiles || []);
+  } catch (error) {
+    console.error(error);
+    const remoteProfilesList = document.getElementById('remoteProfilesList');
+    remoteProfilesList.innerHTML = `<p class="text-xs text-rose-400">Cloud profiles unavailable: ${error.message}</p>`;
+  }
+}
+
+async function loadCloudProfile(profileName) {
+  try {
+    const response = await fetch(`/api/profiles/${encodeURIComponent(profileName)}`);
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.error || 'Failed to load cloud profile');
+    }
+
+    if (result.profile && result.profile.config) {
+      extruderConfig = { ...result.profile.config };
+      updateUIFromState();
+      alert(`Loaded cloud profile "${profileName}".`);
+    } else {
+      throw new Error('Profile data not found');
+    }
+  } catch (error) {
+    console.error(error);
+    alert(`Unable to load cloud profile: ${error.message}`);
+  }
+}
+
+async function deleteCloudProfile(profileName) {
+  if (!confirm('Delete this cloud profile?')) return;
+
+  try {
+    const response = await fetch(`/api/profiles/${encodeURIComponent(profileName)}`, {
+      method: 'DELETE'
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.error || 'Failed to delete cloud profile');
+    }
+
+    await syncCloudProfiles();
+  } catch (error) {
+    console.error(error);
+    alert(`Unable to delete cloud profile: ${error.message}`);
+  }
 }
 
 function resetToDefaults() {

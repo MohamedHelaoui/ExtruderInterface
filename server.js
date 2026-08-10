@@ -1,21 +1,6 @@
-const express = require('express');
-const path = require('path');
-const app = express();
+const app = require('./api/index');
 
-app.use(express.json());
-
-app.use(express.static(path.join(__dirname, 'Interface')));
-
-
-// Serve index.html for all routes (SPA behavior)
-app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, 'Interface', 'index.html'));
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`INDUSTRIAL EXTRUDER HMI | Server running on http://localhost:${PORT}`);
 });
-
-// Error handling middleware
-app.use((err, req, res, next) => {
-  console.error('Error:', err);
-  res.status(500).json({ error: 'internal Server Error' });
-});
-
-module.exports = app;
