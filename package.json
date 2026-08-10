@@ -2,7 +2,7 @@
   "name": "extruder-hmi",
   "version": "1.0.0",
   "description": "Industrial HMI Web Application for Filament Extruder Machine",
-  "main": "server.js",
+  "main": "api/index.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js"
