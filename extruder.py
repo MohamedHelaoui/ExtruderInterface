@@ -21,9 +21,15 @@ except ImportError:
 
 HIER = Path(__file__).resolve().parent
 DATEN, REZEPTE, EINST = HIER / "daten", HIER / "rezepte", HIER / "einstellungen.json"
-FELDER = ("ms", "mode", "spool", "vz", "vs", "vg", "pz", "ps", "pg", "winkel", "droh", "d", "poti", "flags")
-GANZ = {"ms", "mode", "spool", "vz", "vs", "vg", "pz", "ps", "pg", "flags"}
+FELDER = ("ms", "mode", "spool", "vz", "vs", "vg", "pz", "ps", "pg", "winkel", "droh", "d", "poti", "flags", "knopf")
+GANZ = {"ms", "mode", "spool", "vz", "vs", "vg", "pz", "ps", "pg", "flags", "knopf"}
 F_DIA = 2
+
+
+def firmware_im_ordner():
+    """Versionsnummer des Mega-Sketches, der neben diesem Programm liegt."""
+    try: return re.search(r'FW_VERSION "([\d.]+)"', (HIER / "Arduino/Extruder_Mega_v2/Extruder_Mega_v2.ino").read_text("utf-8")).group(1)
+    except (OSError, AttributeError): return None
 
 
 class Fehler(Exception):
@@ -183,6 +189,7 @@ class Anlage:
             _, _, achse, pos = t.split(); self.melde(f"Fahrt {achse} fertig", "ok")
 
     def _messwert(self, w):
+        if len(w) == len(FELDER) - 1: w = [*w, "0"]                    # Firmware 2.0 kennt den Drehknopf noch nicht
         m = {k: (int(x) if k in GANZ else float(x)) for k, x in zip(FELDER, w, strict=True)}
         with self.dlock:
             self.t_letzte = m["t"] = time.time(); self.nr += 1; m["nr"] = self.nr
@@ -249,7 +256,7 @@ class Anlage:
             if len(neu) > 3000: neu = neu[::len(neu) // 3000 + 1] + [neu[-1]]
             r = self.rec
             return {"verbunden": bool(self.ser and self.version), "port": self.port if self.ser else None, "sucht": bool(self.wunsch and not self.ser),
-                    "version": self.version, "frisch": time.time() - self.t_letzte < 1.5, "nr": self.nr, "werte": neu, "params": self.params,
+                    "version": self.version, "fw_ordner": FW, "frisch": time.time() - self.t_letzte < 1.5, "nr": self.nr, "werte": neu, "params": self.params,
                     "schlecht": self.schlecht, "meldungen": [x for x in self.meld if x["nr"] > mseit],
                     "rec": {"name": r["p"].name, "dauer": time.time() - r["t0"], "schritte": r["len"], "marken": len(r["marken"])} if r else None}
 
@@ -263,6 +270,7 @@ class Anlage:
 
 
 A = None
+FW = firmware_im_ordner()
 ERLAUBT = re.compile(r"(MODE (STOP|MANUAL|RUN)|SPOOL [01]|ZERO|ACK|SAVE|DEFAULTS|GET|M (zug|spl|gui) -?\d{1,5}(\.\d+)?|MOVE (zug|spl|gui) -?\d{1,8} \d{1,5})")
 
 

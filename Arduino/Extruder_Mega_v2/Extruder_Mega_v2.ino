@@ -24,14 +24,14 @@
      ZERO                   Guide-Position = 0
      ACK                    Fehler quittieren
    Messwerte (10x pro Sekunde):
-     T,ms,modus,spule,vZug,vSpl,vGui,posZug,posSpl,posGui,winkel,dRoh,d,poti,flags
+     T,ms,modus,spule,vZug,vSpl,vGui,posZug,posSpl,posGui,winkel,dRoh,d,poti,flags,knopf
    ========================================================================== */
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
 #include <EEPROM.h>
 #include <math.h>
 
-#define FW_VERSION "2.0"
+#define FW_VERSION "2.1"
 
 // ---------------- Adressen und Pins ----------------
 #define UNO_ADDR     0x08
@@ -50,7 +50,9 @@ enum { ZUG_MAX, ZUG_ACC, ZUG_DIR, ZUG_SPMM, ZUG_SRC, ZUG_SET,
        GUI_MAX, GUI_ACC, GUI_DIR, GUI_SPMM, GUI_WIDTH, GUI_PITCH,
        DAN_MIN, DAN_MAX, DAN_FILT,
        DIA_SET, DIA_TOL, DIA_OFF, DIA_SCALE, DIA_LO, DIA_HI,
-       COM_STOP, NPAR };
+       COM_STOP,
+       ENC_STEPS, ENC_FILT, ENC_DIR, ENC_INC,      // neue Parameter immer HINTEN anfuegen (EEPROM)
+       NPAR };
 const Param PAR[NPAR] = {
   {"zug_max",   1500,    50,  8000, true },   // Schritte/s
   {"zug_acc",    500,    20, 50000, true },   // Schritte/s^2
@@ -78,12 +80,16 @@ const Param PAR[NPAR] = {
   {"dia_lo",     0.5,    -1,     5, true },   // plausibler Bereich
   {"dia_hi",     3.5,   0.1,    12, true },
   {"com_stop",     1,     0,     1, true },   // 1 = stoppen, wenn der PC wegfaellt
+  {"enc_steps",    4,     1,    40, true },   // Signalwechsel pro Menueschritt, groesser = unempfindlicher
+  {"enc_filt",     2,     1,    20, true },   // ms, so lange muss das Signal stabil sein
+  {"enc_dir",      0,     0,     1, true },
+  {"enc_inc",     50,     1,   500, true },   // Schritte/s pro Menueschritt beim Verstellen
 };
 float P[NPAR];
 
 // v1 benutzt die EEPROM-Adressen 0..27. v2 liegt dahinter, v1 bleibt also wieder aufspielbar.
 const int EE_BASE = 100;
-const uint16_t EE_MAGIC = 0xE202;
+const uint16_t EE_MAGIC = 0xE300 | NPAR;          // unteres Byte = Anzahl gespeicherter Parameter
 
 // ---------------- Achsen ----------------
 enum { ZUG, SPU, GUI, NAX };
@@ -102,7 +108,21 @@ Axis ax[NAX] = { {7, 9, false}, {47, 3, false}, {4, 5, true} };
 const uint32_t TICK_HZ = 20000UL;
 volatile uint16_t loopAge = 0;
 
+// Drehknopf: jede ms abgetastet, beide Spuren ausgewertet. Prellen hebt sich dabei auf.
+volatile uint8_t *encPortA, *encPortB; uint8_t encMaskA, encMaskB;
+volatile int encCount = 0; volatile uint8_t encFilt = 2;
+void sampleEncoder() {
+  static const int8_t T[16] = {0,-1,1,0, 1,0,0,-1, -1,0,0,1, 0,1,-1,0};   // [alt<<2 | neu], rechts = 3-1-0-2-3
+  static uint8_t cur = 3, cand = 3, n = 0;
+  uint8_t s = (*encPortA & encMaskA ? 2 : 0) | (*encPortB & encMaskB ? 1 : 0);
+  if (s != cand) { cand = s; n = 0; }
+  if (n < 255) n++;
+  if (n >= encFilt && s != cur) { encCount += T[cur << 2 | s]; cur = s; }
+}
+
 ISR(TIMER1_COMPA_vect) {
+  static uint8_t ms = 0;
+  if (++ms >= TICK_HZ / 1000) { ms = 0; sampleEncoder(); }
   bool dead = loopAge > TICK_HZ;                  // Hauptschleife haengt > 1 s: keine Schritte mehr
   if (!dead) loopAge++;
   for (uint8_t i = 0; i < NAX; i++) {
@@ -154,23 +174,27 @@ void softStop() {
 bool standing() { return ax[0].v == 0 && ax[1].v == 0 && ax[2].v == 0; }
 
 // ---------------- EEPROM ----------------
-uint16_t parSum() {
+uint16_t parSum(uint8_t n) {
   uint16_t s = 0xA5A5; const uint8_t *b = (const uint8_t *)P;
-  for (unsigned i = 0; i < sizeof(P); i++) s = (s << 1 | s >> 15) ^ b[i];
+  for (unsigned i = 0; i < n * sizeof(float); i++) s = (s << 1 | s >> 15) ^ b[i];
   return s;
 }
 void loadDefaults() { for (uint8_t i = 0; i < NPAR; i++) P[i] = PAR[i].def; }
 void saveParams() {
   EEPROM.put(EE_BASE, EE_MAGIC);
   for (uint8_t i = 0; i < NPAR; i++) { EEPROM.put(EE_BASE + 4 + i * 4, P[i]); loopAge = 0; }
-  EEPROM.put(EE_BASE + 2, parSum());
+  EEPROM.put(EE_BASE + 2, parSum(NPAR));
   unsaved = lcdDirty = false;
 }
 void loadParams() {
   uint16_t m, s; EEPROM.get(EE_BASE, m); EEPROM.get(EE_BASE + 2, s);
-  for (uint8_t i = 0; i < NPAR; i++) EEPROM.get(EE_BASE + 4 + i * 4, P[i]);
-  bool ok = (m == EE_MAGIC) && (s == parSum());
-  for (uint8_t i = 0; ok && i < NPAR; i++) ok = (P[i] >= PAR[i].lo && P[i] <= PAR[i].hi);
+  // Aeltere Speicherstaende haben weniger Parameter: deren Werte behalten, neue auf Standard
+  uint8_t n = m == 0xE202 ? 26 : (m >> 8) == 0xE3 ? (m & 0xFF) : 0;
+  loadDefaults();
+  if (n == 0 || n > NPAR) return;
+  for (uint8_t i = 0; i < n; i++) EEPROM.get(EE_BASE + 4 + i * 4, P[i]);
+  bool ok = s == parSum(n);
+  for (uint8_t i = 0; ok && i < n; i++) ok = (P[i] >= PAR[i].lo && P[i] <= PAR[i].hi);
   if (!ok) loadDefaults();
 }
 
@@ -401,12 +425,13 @@ uint8_t flags() {
   return (dancerBad ? F_DANCER : 0) | (diaBad ? F_DIA : 0) | (spoolTrip ? F_SPOOL_TRIP : 0) | (linkTrip ? F_LINK_TRIP : 0)
        | (guideZeroed ? 0 : F_NOT_ZEROED) | (unsaved ? F_UNSAVED : 0) | (magnetBad ? F_MAGNET : 0);
 }
+int encoder() { noInterrupts(); int v = encCount; interrupts(); return v; }
 void telemetry() {
   char s[150], an[12], dr[12], di[12], po[8];
   dtostrf(angleF, 1, 2, an); dtostrf(diaRaw, 1, 3, dr); dtostrf(dia, 1, 4, di); dtostrf(poti, 1, 3, po);
-  snprintf(s, sizeof s, "T,%lu,%d,%d,%ld,%ld,%ld,%ld,%ld,%ld,%s,%s,%s,%s,%u", millis(), (int)mode, (int)spoolOn,
+  snprintf(s, sizeof s, "T,%lu,%d,%d,%ld,%ld,%ld,%ld,%ld,%ld,%s,%s,%s,%s,%u,%d", millis(), (int)mode, (int)spoolOn,
            lround(ax[ZUG].v), lround(ax[SPU].v), lround(ax[GUI].v),
-           atomicLong(ax[ZUG].pos), atomicLong(ax[SPU].pos), atomicLong(ax[GUI].pos), an, dr, di, po, flags());
+           atomicLong(ax[ZUG].pos), atomicLong(ax[SPU].pos), atomicLong(ax[GUI].pos), an, dr, di, po, flags(), encoder());
   sendLine(s);
 }
 
@@ -457,7 +482,7 @@ void drawLcd() {
 void knobTurn(int8_t d) {
   if (!editing) { item = constrain((int)item + d, 0, NITEM - 1); return; }
   uint8_t p = item == I_ZMAX ? ZUG_MAX : SPL_MAX;
-  cmdSet(p, constrain(P[p] + d * 50, 200, PAR[p].hi)); lcdDirty = true;
+  cmdSet(p, constrain(P[p] + d * P[ENC_INC], 200, PAR[p].hi)); lcdDirty = true;
 }
 void knobPress() {
   const char *e = 0;
@@ -473,12 +498,17 @@ void knobPress() {
   if (e) { msg = e; msgMs = millis(); }
 }
 void pollKnob() {
-  static uint8_t lastClk = HIGH, lastSw = HIGH; static unsigned long tEnc = 0, tSw = 0;
+  static uint8_t lastSw = HIGH; static unsigned long tEnc = 0, tSw = 0; static int last = 0, rest = 0;
   unsigned long now = millis();
-  if (now - tEnc >= 5) {
-    uint8_t c = digitalRead(ENC_CLK);
-    if (c != lastClk) { tEnc = now; lastClk = c; knobTurn(digitalRead(ENC_CT) != c ? 1 : -1); drawLcd(); }
-  }
+  encFilt = (uint8_t)P[ENC_FILT];
+  int e = encoder(), per = (int)P[ENC_STEPS], d = e - last;
+  if (d) {
+    last = e; tEnc = now; rest += P[ENC_DIR] > 0.5 ? -d : d;
+    bool turned = false;
+    while (rest >= per)  { rest -= per; knobTurn(1);  turned = true; }
+    while (rest <= -per) { rest += per; knobTurn(-1); turned = true; }
+    if (turned) drawLcd();
+  } else if (rest && per <= 4 && now - tEnc > 500) rest = 0;     // in Ruhe auf die Raste zuruecksetzen
   uint8_t s = digitalRead(ENC_SW);
   if (s == LOW && lastSw == HIGH && now - tSw > 200) { tSw = now; knobPress(); drawLcd(); }
   lastSw = s;
@@ -494,6 +524,8 @@ void setup() {
     ax[i].sgn = 1;
   }
   pinMode(ENC_CLK, INPUT_PULLUP); pinMode(ENC_CT, INPUT_PULLUP); pinMode(ENC_SW, INPUT_PULLUP);
+  encPortA = portInputRegister(digitalPinToPort(ENC_CLK)); encMaskA = digitalPinToBitMask(ENC_CLK);
+  encPortB = portInputRegister(digitalPinToPort(ENC_CT));  encMaskB = digitalPinToBitMask(ENC_CT);
   Serial.begin(115200);
   Wire.begin();
 #ifdef WIRE_HAS_TIMEOUT

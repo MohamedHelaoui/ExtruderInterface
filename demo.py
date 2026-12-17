@@ -110,4 +110,4 @@ class DemoMega:
             d = round(self.d[0] + random.gauss(0, 0.004), 3); dk = d * p["dia_scale"] + p["dia_off"]
             fl = (16 if not self.zero else 0) | (32 if self.dirty else 0) | (4 if self.trip else 0)
             self.say(f"T,{int(t*1000)},{self.mode},{int(self.spool)},{self.v[0]:.0f},{self.v[1]:.0f},{self.v[2]:.0f},"
-                     f"{self.pos[0]:.0f},{self.pos[1]:.0f},{self.pos[2]:.0f},{self.winkel+random.gauss(0,.15):.2f},{d:.3f},{dk:.4f},{self.poti:.3f},{fl}")
+                     f"{self.pos[0]:.0f},{self.pos[1]:.0f},{self.pos[2]:.0f},{self.winkel+random.gauss(0,.15):.2f},{d:.3f},{dk:.4f},{self.poti:.3f},{fl},{int(t*4)}")

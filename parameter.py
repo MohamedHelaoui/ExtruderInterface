@@ -29,6 +29,10 @@ PARAMETER = [
     ("dia_lo", 0.5, -1, 5, "mm", "Durchmesser", "Plausibel ab", "Darunter gilt die Messung als ungültig", "maschine"),
     ("dia_hi", 3.5, 0.1, 12, "mm", "Durchmesser", "Plausibel bis", "Darüber gilt die Messung als ungültig", "maschine"),
     ("com_stop", 1, 0, 1, "0/1", "Sicherheit", "Stopp bei Verbindungsverlust", "1 = Motoren stoppen, wenn der PC im Betrieb wegfällt", "maschine"),
+    ("enc_steps", 4, 1, 40, "Signale/Schritt", "Drehknopf", "Unempfindlichkeit", "Größer = du musst weiter drehen. Meist 4 oder 2 pro Raste", "maschine"),
+    ("enc_filt", 2, 1, 20, "ms", "Drehknopf", "Entprellung", "Größer, wenn der Knopf springt. Zu groß verliert schnelle Drehungen", "maschine"),
+    ("enc_dir", 0, 0, 1, "0/1", "Drehknopf", "Drehrichtung", "Umdrehen, wenn das Menü in die falsche Richtung läuft", "maschine"),
+    ("enc_inc", 50, 1, 500, "Schritte/s", "Drehknopf", "Schrittweite beim Verstellen", "So viel ändert ein Menüschritt die Geschwindigkeit am Display", "maschine"),
 ]
 FELDER = ("name", "std", "min", "max", "einheit", "gruppe", "titel", "hilfe", "art")
 LISTE = [dict(zip(FELDER, p)) for p in PARAMETER]

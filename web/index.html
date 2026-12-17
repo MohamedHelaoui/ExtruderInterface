@@ -89,6 +89,9 @@ ol{margin:0 0 10px;padding-left:20px}a{color:var(--cy)}
  <div class="k"><h2>5. Spule: Schritte pro Umdrehung</h2><ol><li>Spule markieren, Filament aushängen.</li><li>Schritte fahren.</li><li>Umdrehungen zählen, z. B. 5,02.</li></ol>
   <div class="z"><input type="number" id="ss" value="80000" aria-label="Schritte Spule"><button data-k="spl">Schritte fahren</button></div>
   <div class="z" style="margin-top:8px"><input type="number" id="sm" step="any" placeholder="Umdrehungen" aria-label="Umdrehungen der Spule"><button data-u="spl">Übernehmen</button></div></div>
+ <div class="k"><h2>6. Drehknopf: Empfindlichkeit</h2><ol><li>Start drücken.</li><li>Den Knopf an der Anlage genau <b>10 Rasten nach rechts</b> drehen.</li><li>Übernehmen.</li></ol>
+  <p>Gezählte Signale: <b id="kz">–</b></p><div class="z"><button id="k0">Start</button><button id="kok">Übernehmen</button></div>
+  <div class="z" style="margin-top:12px"><button id="kl">Empfindlicher</button><button id="kg">Unempfindlicher</button></div><p class="s" id="ke" style="margin-top:8px"></p></div>
  </div></section>
 
 <section data-t="Parameter">
@@ -154,6 +157,10 @@ const wt=()=>$('we').textContent=`Schnell: ${n(K.w1,1)}°   Steht: ${n(K.w2,1)}�
 kl('w1',()=>{if(!m||m.flags&F.D)throw Error('Winkelsensor antwortet nicht');K.w1=m.winkel;wt()});kl('w2',()=>{if(!m||m.flags&F.D)throw Error('Winkelsensor antwortet nicht');K.w2=m.winkel;wt()});
 kl('wok',async()=>{let a=K.w1,b=K.w2;if(a==null||b==null)throw Error('Erst beide Winkel merken');a=(a%360+360)%360;b=(b%360+360)%360;if(b<a)b+=360;if(b-a<5||b-a>180)throw Error('„Steht“ muss 5 bis 180° über „Schnell“ liegen. Sonst den Magneten am AS5600 umdrehen.');
  if(a>P('dan_max')-5){await setze('dan_max',b);await setze('dan_min',a)}else{await setze('dan_min',a);await setze('dan_max',b)}toast('Winkel übernommen','ok')});
+function knopfda(){if(!m||!S.params.enc_steps)throw Error('Dafür brauchst du die Mega-Firmware 2.1')}
+kl('k0',()=>{knopfda();K.k0=m.knopf});
+kl('kok',async()=>{knopfda();if(K.k0==null)throw Error('Erst Start drücken');const d=m.knopf-K.k0,s=Math.round(Math.abs(d)/10);if(s<1)throw Error('Zu wenige Signale. Wurde der Knopf 10 Rasten gedreht?');if(s>8)throw Error('Zu viele Signale. Entprellung erhöhen und noch einmal messen');await setze('enc_steps',s);await setze('enc_dir',d<0?1:0);K.k0=null;toast('Drehknopf eingestellt: '+s+' Signale pro Raste','ok')});
+const emp=d=>async()=>{knopfda();await setze('enc_steps',Math.max(1,Math.min(40,P('enc_steps')+d)))};kl('kl',emp(-1));kl('kg',emp(1));
 const KF={zug:['zs','zm','zug_spmm'],gui:['gs','gm','gui_spmm'],spl:['ss','sm','spl_spr']};
 document.querySelectorAll('[data-k]').forEach(b=>kl(b,async()=>{const a=b.dataset.k,s=Math.round(zahl(KF[a][0]));await bef(`MOVE ${a} ${s} ${Math.round(Math.min(P(a+'_max'),a=='spl'?4000:1500))}`);K[a]=Math.abs(s)}));
 document.querySelectorAll('[data-u]').forEach(b=>kl(b,async()=>{const a=b.dataset.u;if(!K[a])throw Error('Erst die Schritte fahren');if(m.vz||m.vs||m.vg)throw Error('Fahrt läuft noch');const v=zahl(KF[a][1]);if(v<=0)throw Error('Wert muss größer als 0 sein');await bef('MODE STOP');await setze(KF[a][2],K[a]/v);toast(n(K[a]/v,2)+' übernommen','ok');K[a]=0;zfeldSpaeter()}));
@@ -186,7 +193,7 @@ function zeig(){const on=S.verbunden&&S.frisch,md=m?m.mode:0,fl=m?m.flags:0,steh
  for(const i of['src0','src1','zok'])$(i).disabled=!on;document.querySelectorAll('[data-d]').forEach(b=>b.disabled=!on||P('zug_src')<.5);document.querySelectorAll('[data-f]').forEach(b=>b.className=b.dataset.f==fen?'aktiv':'');
  $('uns').textContent=(fl&F.US?'Es gibt ungespeicherte Änderungen. ':'')+(on&&(md||!steht)?'Speichern geht nur im Stillstand ('+(md==1?'Einzelbetrieb ausschalten':'Motoren stoppen')+').':'');
  const f=$('fehler');f.replaceChildren();const z=(t,q)=>{const d=el('div',{},el('span',{textContent:t}));if(q){const b=el('button',{textContent:'Quittieren'});kl(b,()=>bef('ACK'));d.append(b)}f.append(d)};
- if(on){if(fl&F.SP)z('Spule wurde gestoppt, weil der Winkelsensor ausgefallen ist.',1);if(fl&F.LN)z('Motoren wurden gestoppt, weil die Verbindung zum PC weg war.',1);if(fl&F.D)z('Winkelsensor AS5600 antwortet nicht.');else if(fl&F.MG)z('AS5600 erkennt keinen Magneten.');if(fl&F.DIA)z('Durchmesser ungültig: Messuhr antwortet nicht oder der Wert ist unplausibel.')}f.hidden=!f.children.length;
+ if(on){if(S.fw_ordner&&S.version!=S.fw_ordner&&!S.version.includes('DEMO'))z(`Auf dem Mega läuft Firmware ${S.version}, im Ordner liegt ${S.fw_ordner}. Bitte Extruder_Mega_v2.ino neu hochladen.`);if(fl&F.SP)z('Spule wurde gestoppt, weil der Winkelsensor ausgefallen ist.',1);if(fl&F.LN)z('Motoren wurden gestoppt, weil die Verbindung zum PC weg war.',1);if(fl&F.D)z('Winkelsensor AS5600 antwortet nicht.');else if(fl&F.MG)z('AS5600 erkennt keinen Magneten.');if(fl&F.DIA)z('Durchmesser ungültig: Messuhr antwortet nicht oder der Wert ist unplausibel.')}f.hidden=!f.children.length;
  if(!m||!on){for(const i of['vD','vZ','vS','vW','vG','vT','e_zug','e_spl','e_gui'])$(i).textContent='–';return}
  const w=(i,v,e)=>$(i).replaceChildren(v,el('small',{textContent:e})),sp=P('zug_spmm'),di=!(fl&F.DIA),ab=Math.abs(m.d-P('dia_set'));
  w('vD',di?n(m.d,3):'–','mm');$('vD').style.color=!di?'var(--ro)':ab>P('dia_tol')?'var(--am)':'var(--gr)';$('vDs').textContent=`Soll ${n(P('dia_set'),2)} ± ${n(P('dia_tol'),3)}`;
@@ -195,8 +202,9 @@ function zeig(){const on=S.verbunden&&S.frisch,md=m?m.mode:0,fl=m?m.flags:0,steh
  w('vG',n(m.pg/P('gui_spmm'),1),'mm');$('vGs').textContent=fl&F.NZ?'Nullpunkt fehlt':'von '+n(P('gui_width'),0)+' mm';const L=parseFloat(String(prozess.abstand||'').replace(',','.'));
  if(L>0&&kal()&&mms>.1){w('vT',n(L/mms,0),'s');$('vTs').textContent='so lange nach einer Änderung warten'}else{w('vT','–','');$('vTs').textContent=L>0?'Zug kalibrieren und starten':'Abstand unter Prozess eintragen'}
  $('poti').textContent='Poti '+n(m.poti*100,0)+' %';$('wj').textContent=fl&F.D?'–':n(m.winkel,1)+'°';
+ $('kz').textContent=K.k0==null?'–':m.knopf-K.k0;$('ke').textContent=S.params.enc_steps?`Aktuell: ${n(P('enc_steps'),0)} Signale pro Menüschritt, Entprellung ${n(P('enc_filt'),0)} ms`:'Dafür brauchst du die Mega-Firmware 2.1.';
  for(const[a,[,v,p,k,e]] of Object.entries(AX)){w('e_'+a,n(m[v],0),'Schritte/s');$('p_'+a).textContent=`Position ${n(m[p],0)} Schritte`+(P(k)>0?` = ${n(m[p]/P(k),2)} ${e}`:'')}
- if(!secs[1].hidden)$('roh').replaceChildren(...[['Messuhr roh',n(m.droh,3)+' mm'],['Messuhr korrigiert',n(m.d,4)+' mm'],['Winkel',n(m.winkel,2)+'°'],['Magnet',fl&F.MG?'nicht erkannt':'ok'],['Poti',n(m.poti*100,1)+' %'],['Übertragungsfehler',S.schlecht]].map(r=>el('tr',{},el('td',{textContent:r[0]}),el('td',{textContent:r[1]}))))}
+ if(!secs[1].hidden)$('roh').replaceChildren(...[['Messuhr roh',n(m.droh,3)+' mm'],['Messuhr korrigiert',n(m.d,4)+' mm'],['Winkel',n(m.winkel,2)+'°'],['Magnet',fl&F.MG?'nicht erkannt':'ok'],['Poti',n(m.poti*100,1)+' %'],['Drehknopf (Signale)',S.params.enc_steps?m.knopf:'ab Firmware 2.1'],['Übertragungsfehler',S.schlecht]].map(r=>el('tr',{},el('td',{textContent:r[0]}),el('td',{textContent:r[1]}))))}
 function kurve(id,k,band){const c=$(id),r=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;if(!W)return;if(c.width!=Math.round(W*r)||c.height!=Math.round(H*r)){c.width=Math.round(W*r);c.height=Math.round(H*r)}const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);
  const t1=V.length?V[V.length-1].t:0,D=V.filter(x=>x.t>t1-fen),ok=x=>k=='d'?!(x.flags&F.DIA):k=='winkel'?!(x.flags&F.D):true;g.font='12px system-ui';g.fillStyle='#a3b1c9';if(D.length<2){g.fillText('Noch keine Messwerte',60,H/2);return}
  let a=1/0,b=-1/0;for(const x of D)if(ok(x)){a=Math.min(a,x[k]);b=Math.max(b,x[k])}if(band){a=Math.min(a,band[0]-band[1]*1.5);b=Math.max(b,band[0]+band[1]*1.5)}if(a>b){a=0;b=1}if(b-a<1e-6){a-=1;b+=1}if(!band){const q=(b-a)*.08;a-=q;b+=q}

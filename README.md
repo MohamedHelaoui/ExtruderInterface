@@ -7,6 +7,14 @@ Python-Oberfläche und Arduino-Firmware für eine Filament-Extrusionslinie: Zuge
 ## Zuerst ohne Maschine ausprobieren
 Python 3.10 oder neuer installieren (python.org), dann `start_demo.bat` doppelklicken. Unter Linux/Mac: `python3 extruder.py --demo`
 
+## Einmal einrichten, danach automatisch aktuell
+1. Git für Windows installieren: https://git-scm.com/download/win
+2. Im gewünschten Ordner eine Eingabeaufforderung öffnen und eingeben:
+   `git clone https://github.com/MohamedHelaoui/ExtruderInterface.git`
+3. Ab jetzt immer `start.bat` aus diesem Ordner benutzen. Sie holt vor jedem Start die neueste Version. Ohne Internet startet die vorhandene.
+
+Messdaten, Rezepte und Einstellungen bleiben bei Updates erhalten. Programmdateien nicht selbst ändern, sonst kann Git sie nicht aktualisieren. Verlangt eine neue Version auch eine neue Mega-Firmware, zeigt die Oberfläche das an.
+
 ## Arduino vorbereiten
 Die alten Sketche behalten. Die Einstellungen von v1 im EEPROM werden nicht überschrieben, du kannst also jederzeit zurück.
 
@@ -19,7 +27,7 @@ Ohne Filament und mit der Hand am Hauptschalter. Der STOPP-Knopf ist Software un
 1. Serial Monitor schließen, `start.bat` starten, Port wählen, Verbinden.
 2. **Einzeltest:** jeden Motor langsam (200 Schritte/s) in beide Richtungen. „vor“ muss heißen: Zug zieht weg von der Düse, Spule wickelt auf, Guide fährt vom Nullpunkt weg. Sonst „Richtung umdrehen“.
 3. **Sensoren:** Schenkel bewegen, Messuhr anheben, Werte beobachten.
-4. **Kalibrieren:** der Reihe nach 1 bis 5, danach Parameter → „Im Mega speichern“.
+4. **Kalibrieren:** der Reihe nach 1 bis 6, danach Parameter → „Im Mega speichern“.
 5. **Betrieb:** Zug ohne Spule starten, danach Guide-Nullpunkt setzen und die Spule zuschalten.
 
 ## Was sich gegenüber v1 ändert
