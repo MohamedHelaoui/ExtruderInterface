@@ -1,0 +1,55 @@
+"""Beschreibung aller Parameter. Die Werte selbst liegen im EEPROM des Mega.
+Spalten: Name, Standard, Min, Max, Einheit, Gruppe, Bezeichnung, Erklaerung, Art
+Art: "maschine" = Kalibrierung/Einstellung der Anlage, "rezept" = wird pro Material gespeichert."""
+
+PARAMETER = [
+    ("zug_max", 1500, 50, 8000, "Schritte/s", "Zugeinheit", "Maximale Geschwindigkeit", "Poti ganz rechts = dieser Wert", "rezept"),
+    ("zug_acc", 500, 20, 50000, "Schritte/s²", "Zugeinheit", "Beschleunigung", "Klein = sanfter, das Filament reißt weniger leicht", "maschine"),
+    ("zug_dir", 0, 0, 1, "0/1", "Zugeinheit", "Drehrichtung", "Umdrehen, wenn der Zug rückwärts läuft", "maschine"),
+    ("zug_spmm", 0, 0, 10000, "Schritte/mm", "Zugeinheit", "Schritte pro mm Filament", "0 = noch nicht kalibriert", "maschine"),
+    ("zug_src", 0, 0, 1, "0/1", "Zugeinheit", "Sollwert-Quelle", "0 = Poti, 1 = PC", "maschine"),
+    ("zug_set", 0, 0, 8000, "Schritte/s", "Zugeinheit", "Sollwert vom PC", "Gilt nur, wenn die Quelle = 1 ist", "rezept"),
+    ("spl_max", 4000, 50, 8000, "Schritte/s", "Spule", "Maximale Geschwindigkeit", "Geschwindigkeit beim Winkel dan_min", "rezept"),
+    ("spl_acc", 2000, 20, 50000, "Schritte/s²", "Spule", "Beschleunigung", "", "maschine"),
+    ("spl_dir", 0, 0, 1, "0/1", "Spule", "Drehrichtung", "", "maschine"),
+    ("spl_spr", 16000, 200, 200000, "Schritte/Umdr.", "Spule", "Schritte pro Spulenumdrehung", "Wert aus v1: 16000", "maschine"),
+    ("gui_max", 5000, 50, 8000, "Schritte/s", "Guide", "Maximale Geschwindigkeit", "", "maschine"),
+    ("gui_acc", 5000, 20, 50000, "Schritte/s²", "Guide", "Beschleunigung", "", "maschine"),
+    ("gui_dir", 0, 0, 1, "0/1", "Guide", "Drehrichtung", "", "maschine"),
+    ("gui_spmm", 799.54, 1, 20000, "Schritte/mm", "Guide", "Schritte pro mm", "8-mm-Spindel mit 6400 Schritten/Umdrehung", "maschine"),
+    ("gui_width", 45, 1, 300, "mm", "Guide", "Wickelbreite", "Innenbreite der Spule minus Filamentdicke", "rezept"),
+    ("gui_pitch", 1.75, 0.1, 10, "mm/Umdr.", "Guide", "Lagenabstand", "Etwa Filamentdurchmesser, etwas mehr gegen Überlappen", "rezept"),
+    ("dan_min", 250, 0, 720, "°", "Spannung (Winkel)", "Winkel: Spule volle Geschwindigkeit", "", "maschine"),
+    ("dan_max", 359, 0, 720, "°", "Spannung (Winkel)", "Winkel: Spule steht", "Darf über 360 liegen", "maschine"),
+    ("dan_filt", 0.1, 0, 5, "s", "Spannung (Winkel)", "Glättung", "Größer = ruhiger, aber träger", "maschine"),
+    ("dia_set", 1.75, 0.5, 5, "mm", "Durchmesser", "Sollwert", "", "rezept"),
+    ("dia_tol", 0.05, 0.005, 1, "± mm", "Durchmesser", "Toleranz", "Für Anzeige und Auswertung", "rezept"),
+    ("dia_off", 0, -5, 5, "mm", "Durchmesser", "Korrektur Nullpunkt", "Kommt aus der Kalibrierung", "maschine"),
+    ("dia_scale", 1, 0.5, 2, "Faktor", "Durchmesser", "Korrektur Steigung", "Kommt aus der Kalibrierung", "maschine"),
+    ("dia_lo", 0.5, -1, 5, "mm", "Durchmesser", "Plausibel ab", "Darunter gilt die Messung als ungültig", "maschine"),
+    ("dia_hi", 3.5, 0.1, 12, "mm", "Durchmesser", "Plausibel bis", "Darüber gilt die Messung als ungültig", "maschine"),
+    ("com_stop", 1, 0, 1, "0/1", "Sicherheit", "Stopp bei Verbindungsverlust", "1 = Motoren stoppen, wenn der PC im Betrieb wegfällt", "maschine"),
+]
+FELDER = ("name", "std", "min", "max", "einheit", "gruppe", "titel", "hilfe", "art")
+LISTE = [dict(zip(FELDER, p)) for p in PARAMETER]
+REZEPT = [p["name"] for p in LISTE if p["art"] == "rezept"]
+
+# Werte, die der Arduino nicht kennt. Sie werden von Hand eingetragen und mit jeder Aufzeichnung gespeichert.
+PROZESS = [dict(zip(("name", "titel", "einheit", "typ"), p)) for p in [
+    ("material", "Material", "", "text"),
+    ("charge", "Hersteller / Charge", "", "text"),
+    ("trocknung", "Trocknung", "°C / h", "text"),
+    ("dichte", "Dichte", "g/cm³", "zahl"),
+    ("schnecke", "Schneckendrehzahl", "1/min", "zahl"),
+    ("drehmoment", "Drehmoment", "Nm", "zahl"),
+    ("druck", "Massedruck", "bar", "zahl"),
+    ("t1", "Temperatur Zone 1", "°C", "zahl"),
+    ("t2", "Temperatur Zone 2", "°C", "zahl"),
+    ("t3", "Temperatur Zone 3", "°C", "zahl"),
+    ("t_duese", "Temperatur Düse", "°C", "zahl"),
+    ("duese", "Düsendurchmesser", "mm", "zahl"),
+    ("t_wasser", "Wassertemperatur", "°C", "zahl"),
+    ("abstand", "Abstand Düse → Messuhr", "mm", "zahl"),
+    ("luftspalt", "Abstand Düse → Wasser", "mm", "zahl"),
+    ("notiz", "Notiz", "", "text"),
+]]

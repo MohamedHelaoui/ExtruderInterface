@@ -1,1 +1,8 @@
-.env.local
+__pycache__/
+*.pyc
+*.tmp
+.env*
+
+# entsteht beim Benutzen
+daten/
+einstellungen.json
