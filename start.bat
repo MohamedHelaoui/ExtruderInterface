@@ -4,8 +4,12 @@ rem Der Klammerblock wird komplett eingelesen, deshalb darf git diese Datei waeh
 (
   if exist ".git" (
     echo Suche nach Updates ...
-    git pull --ff-only
-    if errorlevel 1 echo. & echo *** Kein Update moeglich, kein Internet oder eigene Aenderungen. Starte die vorhandene Version. *** & echo.
+    git fetch -q origin main && (
+      git merge --ff-only origin/main || (
+        echo Eigene Aenderungen blockieren das Update. Sie werden mit "git stash" gesichert.
+        git stash push -m "vor Update gesichert" && git merge --ff-only origin/main
+      ) || echo *** Update fehlgeschlagen. Bitte diese Meldung an Claude schicken. ***
+    ) || echo *** Kein Internet. Starte die vorhandene Version. ***
   ) else (
     echo Hinweis: Ohne "git clone" gibt es keine automatischen Updates. Siehe README.
   )
