@@ -111,6 +111,8 @@ struct Axis {
   bool moving; unsigned long jogMs;
   bool inv;                                       // aktuell geltende Umkehr der Drehrichtung
 };
+// Typen muessen vor der ersten Funktion stehen (Arduino IDE erzeugt dort die Prototypen)
+struct PosRec { uint16_t seq; long pos; uint8_t ok, sum; };   // gespeicherte Guide-Position
 Axis ax[NAX] = { {7, 9, false}, {47, 3, false}, {4, 5, true} };
 
 const uint32_t TICK_HZ = 20000UL;
@@ -209,7 +211,6 @@ void loadParams() {
 // ---------------- Guide-Position ueber das Ausschalten hinweg merken ----------------
 // Ringspeicher mit 64 Plaetzen, damit keine EEPROM-Zelle verschleisst. Vor jeder Fahrt wird "ungueltig"
 // eingetragen, nach 2 s Stillstand die Position. Strom weg waehrend der Fahrt = Nullpunkt neu setzen.
-struct PosRec { uint16_t seq; long pos; uint8_t ok, sum; };
 const int EE_POS = 512; const uint8_t POS_SLOTS = 64;
 uint8_t posSlot = 0; uint16_t posSeq = 0; bool posValid = false, posRestored = false;
 
