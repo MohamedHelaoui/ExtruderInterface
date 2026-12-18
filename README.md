@@ -15,6 +15,17 @@ Python 3.10 oder neuer installieren (python.org), dann `start_demo.bat` doppelkl
 
 Messdaten, Rezepte und Einstellungen bleiben bei Updates erhalten. Programmdateien nicht selbst ändern, sonst kann Git sie nicht aktualisieren. Verlangt eine neue Version auch eine neue Mega-Firmware, zeigt die Oberfläche das an.
 
+## Auf dem Raspberry Pi
+Braucht Raspberry Pi OS **mit Desktop** (64-bit, Pi 3 oder neuer) und einmal Internet. Im Terminal:
+```
+cd ~
+git clone https://github.com/MohamedHelaoui/ExtruderInterface.git
+cd ExtruderInterface
+bash pi/install.sh
+sudo reboot
+```
+Danach öffnet sich die Oberfläche beim Einschalten im Vollbild und verbindet sich selbst mit dem Mega. Vollbild verlassen: Alt+F4. Unter „Raspberry Pi“ gibt es Herunterfahren, Uhrzeit, Update und das Kopieren auf einen USB-Stick. Meldungen: `journalctl -u extruder -n 50`
+
 ## Arduino vorbereiten
 Die alten Sketche behalten. Die Einstellungen von v1 im EEPROM werden nicht überschrieben, du kannst also jederzeit zurück.
 

@@ -1,0 +1,8 @@
+#!/bin/bash
+# Laeuft als root und kann nur genau diese zwei Dinge.
+set -eu
+case "${1:-}" in
+  aus)  [ $# -eq 1 ] && exec /usr/bin/systemctl poweroff ;;
+  zeit) [ $# -eq 2 ] && [[ "$2" =~ ^[0-9]{10}$ ]] && exec /usr/bin/date -u -s "@$2" ;;
+esac
+echo "Aufruf: extruder-system aus | zeit <Unixzeit>" >&2; exit 2

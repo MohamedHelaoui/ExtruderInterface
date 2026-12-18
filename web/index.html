@@ -111,6 +111,13 @@ ol{margin:0 0 10px;padding-left:20px}a{color:var(--cy)}
   <div class="z"><input id="rezn" placeholder="Name, z. B. PETG 1,75" aria-label="Name des Rezepts"><button id="rezok">Speichern</button></div><div id="rez" style="margin-top:12px"></div></div></div></section>
 
 <section data-t="Aufzeichnungen"><div class="k"><p class="s" id="ordner"></p><div class="sc"><table><thead><tr><th>Datei</th><th>Dauer</th><th>Länge</th><th>Ø Mittel ± Streuung</th><th>In Toleranz</th><th></th></tr></thead><tbody id="auf"></tbody></table></div></div></section>
+
+<section data-t="Raspberry Pi"><div class="g">
+ <div class="k"><h2>Ausschalten</h2><p class="s">Immer erst hier herunterfahren, dann den Strom trennen. Sonst kann die SD-Karte kaputtgehen.</p><button id="piaus">Herunterfahren</button></div>
+ <div class="k"><h2>Aufzeichnungen mitnehmen</h2><p class="s">USB-Stick einstecken, ein paar Sekunden warten, kopieren.</p><button id="pistick">Auf USB-Stick kopieren</button></div>
+ <div class="k"><h2>Uhrzeit</h2><p>Jetzt: <b id="pijetzt"></b></p><p class="s">Ohne Internet läuft die Uhr nach dem Einschalten falsch. Sie steht im Namen der Aufzeichnungen.</p><div class="z"><input type="datetime-local" id="pizeit" aria-label="Datum und Uhrzeit"><button id="pizok">Stellen</button></div></div>
+ <div class="k"><h2>Update</h2><p class="s">Braucht Internet. Danach startet das Programm neu. Die Mega-Firmware musst du weiter selbst hochladen.</p><div class="z"><button id="piup">Nach Update suchen</button><button id="pineu">Programm neu starten</button></div></div>
+</div></section>
 </main><div id="toast" role="status"></div>
 <script>
 const $=i=>document.getElementById(i),F={D:1,DIA:2,SP:4,LN:8,NZ:16,US:32,MG:64,PM:128},MO=['Stillstand','Einzelbetrieb','Läuft'];
@@ -194,6 +201,12 @@ async function listen(){try{const r=await post('listen');prozess=r.prozess;for(c
  $('auf').replaceChildren(...(r.aufnahmen.length?r.aufnahmen.map(x=>{const i=x.info||{},d=i.durchmesser;const a=el('a',{textContent:'CSV',href:'/daten/'+encodeURIComponent(x.name)});return el('tr',{},el('td',{textContent:x.name}),el('td',{textContent:i.dauer_s?n(i.dauer_s/60,1)+' min':'–'}),el('td',{textContent:i.laenge_m!=null?n(i.laenge_m,1)+' m':'–'}),el('td',{textContent:d?`${n(d.mittel,3)} ± ${n(d.streuung,3)} mm`:'–'}),el('td',{textContent:d?n(d.in_toleranz_prozent,1)+' %':'–'}),el('td',{},a))}):[el('tr',{},el('td',{colSpan:6,textContent:'Noch keine Aufzeichnung. Starte eine unter Betrieb.'}))]))}catch(x){toast(x.message,'fehler')}}
 kl('prozok',async()=>{const w={};for(const f of meta.prozess)w[f.name]=$('z_'+f.name).value;await post('prozess',{werte:w});prozess=w;toast('Gespeichert','ok')});
 kl('rezok',async()=>{$('prozok').click();await post('rezept_speichern',{name:$('rezn').value});$('rezn').value='';listen()});
+// ---- Raspberry Pi
+kl('piaus',async()=>{if(confirm('Raspberry Pi wirklich herunterfahren?')){await post('pi_aus');toast('Fährt herunter. Strom erst trennen, wenn die grüne LED nicht mehr blinkt.','fehler')}});
+kl('pistick',async()=>toast((await post('pi_stick')).text,'ok'));kl('pineu',async()=>{await post('pi_neu');toast('Startet neu')});
+kl('piup',async()=>{$('piup').disabled=true;toast('Suche …');try{toast((await post('pi_update')).text,'ok')}finally{$('piup').disabled=false}});
+kl('pizok',async()=>{if(!$('pizeit').value)throw Error('Bitte Datum und Uhrzeit eingeben');await post('pi_zeit',{zeit:$('pizeit').value});toast('Uhr gestellt','ok')});
+setInterval(()=>$('pijetzt').textContent=new Date().toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}),1000);let start=0;
 // ---- Anzeige
 function zeig(){const on=S.verbunden&&S.frisch,md=m?m.mode:0,fl=m?m.flags:0,steht=m&&!m.vz&&!m.vs&&!m.vg;
  $('pkt').className='pkt'+(on?' an':'');$('verb').textContent=on?'Verbunden ('+S.version+')':S.sucht?'Verbindung verloren, suche …':S.verbunden?'Keine Messwerte':'Nicht verbunden';
@@ -233,10 +246,10 @@ function malen(){if(secs[0].hidden)return;const s=P('dia_set'),t=P('dia_tol');ku
  const t1=V.length?V[V.length-1].t:0,d=V.filter(x=>x.t>t1-fen&&!(x.flags&F.DIA)).map(x=>x.d);if(d.length<5){$('stat').textContent='';return}const mi=d.reduce((a,b)=>a+b)/d.length,sd=Math.sqrt(d.reduce((a,b)=>a+(b-mi)**2,0)/d.length);
  $('stat').textContent=`Mittel ${n(mi,3)} mm   ·   Streuung ${n(sd,4)} mm   ·   Min ${n(Math.min(...d),3)}   ·   Max ${n(Math.max(...d),3)}   ·   in Toleranz ${n(100*d.filter(x=>Math.abs(x-s)<=t).length/d.length,1)} %`}
 let erst=true,war=false;
-async function frage(){const j=await(await fetch(`/api/zustand?${nr}&${mnr}`)).json();S=j;if(j.nr<nr){V=[];nr=0;return}nr=j.nr;V.push(...j.werte);if(V.length>18000)V=V.slice(-18000);if(V.length)m=V[V.length-1];
+async function frage(){const j=await(await fetch(`/api/zustand?${nr}&${mnr}`)).json();if(start&&j.start!=start){location.reload();return}start=j.start;S=j;if(j.nr<nr){V=[];nr=0;return}nr=j.nr;V.push(...j.werte);if(V.length>18000)V=V.slice(-18000);if(V.length)m=V[V.length-1];
  for(const x of j.meldungen){mnr=x.nr;$('log').prepend(el('div',{textContent:x.zeit+'  '+x.text,className:x.art=='fehler'?'bad':''}));if(!erst)toast(x.text,x.art)}erst=false;
  if(j.verbunden&&!war){zfeld();sfeld();ports()}war=j.verbunden&&Object.keys(j.params).length>0}
 async function takt(){try{await frage();zeig();if(!secs[3].hidden)psync()}catch(e){S={verbunden:false,params:S.params};zeig();$('verb').textContent='Python-Programm läuft nicht'}setTimeout(takt,200)}
-setInterval(malen,400);addEventListener('resize',malen);
-(async()=>{meta=await(await fetch('/api/meta')).json();$('proz').replaceChildren(...meta.prozess.map(f=>el('label',{},f.titel+(f.einheit?' ('+f.einheit+')':''),el('input',{id:'z_'+f.name,inputMode:f.typ=='zahl'?'decimal':'text'}))));ptab();reiter(0);await ports();listen();takt()})();
+addEventListener('resize',malen);
+(async()=>{meta=await(await fetch('/api/meta')).json();$('proz').replaceChildren(...meta.prozess.map(f=>el('label',{},f.titel+(f.einheit?' ('+f.einheit+')':''),el('input',{id:'z_'+f.name,inputMode:f.typ=='zahl'?'decimal':'text'}))));ptab();$('nav').lastChild.hidden=!meta.pi;setInterval(malen,meta.pi?1000:400);reiter(0);await ports();listen();takt()})();
 </script></body></html>

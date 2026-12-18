@@ -2,7 +2,7 @@
    python extruder.py            mit Maschine
    python extruder.py --demo     ohne Maschine ausprobieren
 Die Oberflaeche oeffnet sich im Browser und ist nur auf diesem Rechner erreichbar."""
-import argparse, csv, json, re, threading, time, webbrowser
+import argparse, csv, json, os, re, shutil, signal, subprocess, threading, time, webbrowser
 from collections import deque
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -64,7 +64,7 @@ class Anlage:
         self.nr = 0; self.t_letzte = 0; self.schlecht = 0
         self.meld = deque(maxlen=50); self.mnr = 0
         self.rec = None
-        e = lies_json(EINST, {}); self.prozess = e.get("prozess", {}); self.letzter = e.get("port")
+        e = lies_json(EINST, {}); self.prozess = e.get("prozess", {}); self.letzter = e.get("port"); self.auto = False
         threading.Thread(target=self._takt, daemon=True).start()
 
     # ---- Meldungen / Einstellungen
@@ -76,7 +76,7 @@ class Anlage:
 
     # ---- Verbindung
     def verbinde(self, port):
-        self.trenne()
+        self.trenne()                                                  # beendet auch das automatische Suchen
         self._oeffne(port)
         self.wunsch = port
         if port != "demo": self.letzter = port; self.merke()
@@ -108,7 +108,7 @@ class Anlage:
         except Exception: pass
 
     def trenne(self):
-        self.wunsch = None; s = self.ser
+        self.wunsch = None; self.auto = False; s = self.ser
         if s:
             try: self.befehl("MODE STOP")
             except Fehler: pass
@@ -122,6 +122,14 @@ class Anlage:
             if self.ser and self.version:
                 try: self._senden("PING")
                 except Fehler: pass
+            elif self.auto and not self.ser and not self.wunsch and n % 6 == 0:
+                da = usb_ports()                                       # Raspberry Pi: Arduino von selbst suchen
+                for p in sorted((x["port"] for x in da if x["arduino"] or x["port"] == self.letzter), key=lambda x: x != self.letzter):
+                    try: self._oeffne(p)
+                    except Fehler: continue
+                    if not self.auto: self._zu(self.ser); break
+                    if p != self.letzter: self.letzter = p; self.merke()   # wunsch bleibt leer: der Port kann sich beim Umstecken aendern
+                    break
             elif self.wunsch and not self.ser and n % 6 == 0:
                 try: self._oeffne(self.wunsch)
                 except Fehler: pass
@@ -256,8 +264,8 @@ class Anlage:
             neu.reverse()
             if len(neu) > 3000: neu = neu[::len(neu) // 3000 + 1] + [neu[-1]]
             r = self.rec
-            return {"verbunden": bool(self.ser and self.version), "port": self.port if self.ser else None, "sucht": bool(self.wunsch and not self.ser),
-                    "version": self.version, "fw_ordner": FW, "frisch": time.time() - self.t_letzte < 1.5, "nr": self.nr, "werte": neu, "params": self.params,
+            return {"verbunden": bool(self.ser and self.version), "port": self.port if self.ser else None, "sucht": bool((self.wunsch or self.auto) and not self.ser),
+                    "version": self.version, "fw_ordner": FW, "start": START, "frisch": time.time() - self.t_letzte < 1.5, "nr": self.nr, "werte": neu, "params": self.params,
                     "schlecht": self.schlecht, "meldungen": [x for x in self.meld if x["nr"] > mseit],
                     "rec": {"name": r["p"].name, "dauer": time.time() - r["t0"], "schritte": r["len"], "marken": len(r["marken"])} if r else None}
 
@@ -272,6 +280,52 @@ class Anlage:
 
 A = None
 FW = firmware_im_ordner()
+START, PI = int(time.time() * 1000), False
+
+
+def usb_ports():
+    return [{"port": p.device, "text": p.description, "arduino": p.vid in (0x2341, 0x2A03, 0x1A86)} for p in list_ports.comports()] if serial else []
+
+
+def lauf(*b, zeit=60, **k):
+    try: return subprocess.run(b, cwd=HIER, capture_output=True, text=True, timeout=zeit, **k)
+    except (OSError, subprocess.TimeoutExpired) as e: raise Fehler(f"{b[0]} hat nicht funktioniert: {e}")
+
+
+def ruhe():
+    if A.ser and A.verlauf and A.verlauf[-1]["mode"]: raise Fehler("Bitte zuerst die Motoren stoppen")
+    if A.rec: raise Fehler("Bitte zuerst die Aufzeichnung beenden")
+
+
+def pi_system(*a):
+    if lauf("sudo", "-n", "/usr/local/sbin/extruder-system", *a).returncode: raise Fehler("Nicht erlaubt. Bitte bash pi/install.sh noch einmal ausführen.")
+
+
+def pi_update():
+    """Neueste Version holen. Antwort: Text fuer die Oberflaeche, Neustart noetig ja/nein."""
+    vorher = lauf("git", "rev-parse", "HEAD").stdout
+    if lauf("git", "fetch", "-q", "origin", "main", env={**os.environ, "GIT_TERMINAL_PROMPT": "0"}).returncode: raise Fehler("Kein Internet, die vorhandene Version bleibt")
+    if lauf("git", "merge", "--ff-only", "origin/main").returncode:
+        lauf("git", "stash", "push", "-m", "vor Update gesichert")
+        if lauf("git", "merge", "--ff-only", "origin/main").returncode: raise Fehler("Update fehlgeschlagen")
+    return lauf("git", "rev-parse", "HEAD").stdout != vorher
+
+
+def stick():
+    """Aufzeichnungen und Rezepte auf den ersten eingesteckten USB-Stick kopieren."""
+    nutzer = os.environ.get("USER") or HIER.owner()
+    ziele = [p for b in (Path("/media") / nutzer, Path("/media"), Path("/run/media") / nutzer) if b.is_dir() for p in sorted(b.iterdir()) if os.path.ismount(p) and os.access(p, os.W_OK)]
+    if not ziele: raise Fehler("Kein USB-Stick gefunden. Einstecken und ein paar Sekunden warten.")
+    n = 0
+    for o in (DATEN, REZEPTE):
+        for d in o.glob("*.*") if o.is_dir() else ():                  # nur Inhalte, FAT-Sticks kennen keine Dateirechte
+            ziel = ziele[0] / "Extruder" / o.name; ziel.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(d, ziel / d.name); n += 1
+    os.sync()
+    return f"{n} Dateien nach {ziele[0].name}/Extruder kopiert. Der Stick kann heraus."
+
+
+def spaeter(f): threading.Timer(0.7, f).start()
 ERLAUBT = re.compile(r"(MODE (STOP|MANUAL|RUN)|SPOOL [01]|ZERO|HOME|ACK|SAVE|DEFAULTS|GET|M (zug|spl|gui) -?\d{1,5}(\.\d+)?|MOVE (zug|spl|gui) -?\d{1,8} \d{1,5})")
 
 
@@ -283,8 +337,7 @@ def api(pfad, q):
         if q["text"] == "DEFAULTS": A.lade_params()
     elif pfad == "setze": A.setze(q["name"], q["wert"])
     elif pfad == "ports":
-        l = [{"port": p.device, "text": p.description, "arduino": p.vid in (0x2341, 0x2A03, 0x1A86)} for p in list_ports.comports()] if serial else []
-        return {"ports": l, "letzter": A.letzter}
+        return {"ports": usb_ports(), "letzter": A.letzter}
     elif pfad == "verbinde": A.verbinde(q["port"])
     elif pfad == "trenne": A.trenne()
     elif pfad == "mittel": time.sleep(3); return A.mittel(3)
@@ -314,6 +367,17 @@ def api(pfad, q):
             A.setze(k, min(max(w, q["min"]), q["max"]))
         A.prozess = r.get("prozess", {}); A.merke()
     elif pfad == "rezept_loeschen": (REZEPTE / (datei(q["name"]) + ".json")).unlink(missing_ok=True)
+    elif PI and pfad == "pi_aus": ruhe(); pi_system("aus")
+    elif PI and pfad == "pi_neu": ruhe(); spaeter(lambda: os.kill(os.getpid(), signal.SIGTERM))   # systemd startet neu
+    elif PI and pfad == "pi_update":
+        ruhe(); neu = pi_update()
+        if neu: spaeter(lambda: os.kill(os.getpid(), signal.SIGTERM))
+        return {"text": "Neue Version geladen, starte neu" if neu else "Du hast schon die neueste Version"}
+    elif PI and pfad == "pi_stick": return {"text": stick()}
+    elif PI and pfad == "pi_zeit":
+        ruhe(); t = int(datetime.strptime(q["zeit"], "%Y-%m-%dT%H:%M").timestamp())
+        if not 1767222000 < t < 4102444800: raise Fehler("Das Datum ist unplausibel")
+        pi_system("zeit", str(t))
     else: raise Fehler("Unbekannte Anfrage")
     return {}
 
@@ -339,7 +403,7 @@ class Web(BaseHTTPRequestHandler):
         if not self.lokal(): return self.antwort(403, {"fehler": "nur lokal"})
         pfad, _, q = self.path.partition("?")
         if pfad == "/": return self.antwort(200, (HIER / "web" / "index.html").read_bytes(), "text/html; charset=utf-8")
-        if pfad == "/api/meta": return self.antwort(200, {"parameter": LISTE, "prozess": PROZESS})
+        if pfad == "/api/meta": return self.antwort(200, {"parameter": LISTE, "prozess": PROZESS, "pi": PI})
         if pfad == "/api/zustand":
             n = [int(x) for x in re.findall(r"\d+", q)] + [0, 0]
             return self.antwort(200, A.zustand(n[0], n[1]))
@@ -359,10 +423,14 @@ class Web(BaseHTTPRequestHandler):
 
 
 def main():
-    global A
+    global A, PI
     ap = argparse.ArgumentParser(); ap.add_argument("--demo", action="store_true"); ap.add_argument("--http", type=int, default=8321)
-    ap.add_argument("--kein-browser", action="store_true"); a = ap.parse_args()
-    A = Anlage()
+    ap.add_argument("--kein-browser", action="store_true"); ap.add_argument("--pi", action="store_true", help="Raspberry Pi: von selbst verbinden, Systemseite anzeigen")
+    a = ap.parse_args(); PI = a.pi
+
+    def ende(*_): raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, ende)                                # Herunterfahren und Neustart stoppen die Motoren sauber
+    A = Anlage(); A.auto = a.pi and not a.demo
     if a.demo: A.verbinde("demo")
     srv = ThreadingHTTPServer(("127.0.0.1", a.http), Web); url = f"http://127.0.0.1:{a.http}"
     print(f"Extruder-Steuerung: {url}\nBeenden mit Strg+C (stoppt auch die Motoren)")

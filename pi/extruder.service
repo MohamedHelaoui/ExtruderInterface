@@ -1,0 +1,16 @@
+[Unit]
+Description=Extruder-Steuerung
+After=local-fs.target
+
+[Service]
+User=@NUTZER@
+SupplementaryGroups=dialout
+WorkingDirectory=@ORDNER@
+ExecStart=/usr/bin/python3 @ORDNER@/extruder.py --pi --kein-browser
+Restart=always
+RestartSec=2
+TimeoutStopSec=10
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
