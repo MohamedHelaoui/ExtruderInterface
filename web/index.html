@@ -53,8 +53,11 @@ ol{margin:0 0 10px;padding-left:20px}a{color:var(--cy)}
  </div>
  <div class="g">
   <div class="k"><h2>Ablauf</h2><div class="z" style="margin-bottom:10px"><button class="los" id="run">Zug starten</button><button id="aus">Auslaufen lassen</button></div>
-   <div class="z"><button id="span">Spule + Guide an</button><button id="null1">Guide-Nullpunkt hier</button></div>
-   <p class="s" style="margin-top:10px">Vor dem Aufwickeln den Guide an den linken Spulenrand fahren (Einzeltest) und den Nullpunkt setzen.</p></div>
+   <div class="z"><button id="span">Spule + Guide an</button><button id="home">Guide zum Nullpunkt</button></div>
+   <p class="s" style="margin-top:10px"><span id="nst"></span></p></div>
+  <div class="k"><h2>Spule live</h2><div class="z" style="margin-bottom:10px"><label for="sset" style="flex:none">Max. Geschwindigkeit</label></div>
+   <div class="z"><input type="number" id="sset" step="any"><span>1/min</span><button id="sok">Setzen</button><button data-sd="-.1">−10 %</button><button data-sd=".1">+10 %</button></div>
+   <p class="s" id="shin" style="margin:8px 0"></p><button id="sdir">Richtung umdrehen</button></div>
   <div class="k"><h2>Zuggeschwindigkeit</h2><div class="z" style="margin-bottom:10px"><button id="src0">Poti</button><button id="src1">PC</button><span class="s" id="poti"></span></div>
    <div class="z"><input type="number" id="zset" step="any" aria-label="Sollwert Zug"><span id="zein"></span><button id="zok">Setzen</button><button data-d="-.02">−2 %</button><button data-d=".02">+2 %</button></div></div>
   <div class="k"><h2>Aufzeichnung</h2><div class="z" style="margin-bottom:10px"><input id="recn" placeholder="Name, z. B. PLA Versuch 3" aria-label="Name der Aufzeichnung"><button id="rec">Starten</button></div>
@@ -86,6 +89,9 @@ ol{margin:0 0 10px;padding-left:20px}a{color:var(--cy)}
  <div class="k"><h2>4. Guide: Schritte pro mm</h2><ol><li>Guide-Position anzeichnen.</li><li>Strecke fahren, Platz nach rechts prüfen!</li><li>Weg messen.</li></ol>
   <div class="z"><input type="number" id="gs" value="16000" aria-label="Schritte Guide"><button data-k="gui">Schritte fahren</button></div>
   <div class="z" style="margin-top:8px"><input type="number" id="gm" step="any" placeholder="Gemessen in mm" aria-label="Guide gemessen in mm"><button data-u="gui">Übernehmen</button></div></div>
+ <div class="k"><h2>Guide-Nullpunkt speichern</h2><ol><li>Guide mit den Tasten an den linken Spulenrand fahren.</li><li>Speichern. Er bleibt auch nach dem Ausschalten erhalten.</li></ol>
+  <div class="z" id="njog"></div><div class="z" style="margin-top:8px"><button id="null1">Hier als Nullpunkt speichern</button><button id="home2">Zum Nullpunkt fahren</button></div>
+  <p class="s" id="nst2" style="margin-top:8px"></p><p class="s">Guide bei ausgeschaltetem Strom nicht von Hand verschieben, sonst stimmt der Nullpunkt nicht mehr.</p></div>
  <div class="k"><h2>5. Spule: Schritte pro Umdrehung</h2><ol><li>Spule markieren, Filament aushängen.</li><li>Schritte fahren.</li><li>Umdrehungen zählen, z. B. 5,02.</li></ol>
   <div class="z"><input type="number" id="ss" value="80000" aria-label="Schritte Spule"><button data-k="spl">Schritte fahren</button></div>
   <div class="z" style="margin-top:8px"><input type="number" id="sm" step="any" placeholder="Umdrehungen" aria-label="Umdrehungen der Spule"><button data-u="spl">Übernehmen</button></div></div>
@@ -107,7 +113,7 @@ ol{margin:0 0 10px;padding-left:20px}a{color:var(--cy)}
 <section data-t="Aufzeichnungen"><div class="k"><p class="s" id="ordner"></p><div class="sc"><table><thead><tr><th>Datei</th><th>Dauer</th><th>Länge</th><th>Ø Mittel ± Streuung</th><th>In Toleranz</th><th></th></tr></thead><tbody id="auf"></tbody></table></div></div></section>
 </main><div id="toast" role="status"></div>
 <script>
-const $=i=>document.getElementById(i),F={D:1,DIA:2,SP:4,LN:8,NZ:16,US:32,MG:64},MO=['Stillstand','Einzelbetrieb','Läuft'];
+const $=i=>document.getElementById(i),F={D:1,DIA:2,SP:4,LN:8,NZ:16,US:32,MG:64,PM:128},MO=['Stillstand','Einzelbetrieb','Läuft'];
 let S={verbunden:false,params:{}},m=null,V=[],nr=0,mnr=0,meta=null,fen=300,K={},recAn=false;
 const n=(x,d=2)=>x==null||!isFinite(x)?'–':Number(x).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
 const P=k=>S.params[k]?S.params[k].wert:NaN, zahl=i=>{const v=parseFloat($(i).value);if(!isFinite(v))throw Error('Bitte eine Zahl eingeben');return v};
@@ -128,7 +134,7 @@ kl('con',async()=>{if(S.verbunden||S.sucht){if(m&&m.mode&&!confirm('Trennen stop
 const stopp=()=>{losAlle();post('stopp').catch(e=>toast('STOPP nicht angekommen: '+e.message,'fehler'))};
 $('stopp').addEventListener('pointerdown',stopp);$('stopp').addEventListener('click',e=>{if(!e.detail)stopp()});addEventListener('keydown',e=>{if(e.key=='Escape')stopp()});
 // ---- Betrieb
-kl('run',()=>bef('MODE RUN'));kl('aus',()=>bef('MODE STOP'));kl('span',()=>bef('SPOOL '+(m&&m.spool?0:1)));kl('null1',()=>bef('ZERO'));
+kl('run',()=>bef('MODE RUN'));kl('aus',()=>bef('MODE STOP'));kl('span',()=>bef('SPOOL '+(m&&m.spool?0:1)));kl('null1',async()=>{if(m&&!(m.flags&F.NZ)&&!confirm('Den gespeicherten Nullpunkt durch die jetzige Position ersetzen?'))return;await bef('ZERO');toast('Nullpunkt gespeichert','ok')});for(const i of['home','home2'])kl(i,()=>bef('HOME'));
 const kal=()=>P('zug_spmm')>0;
 async function quelle(v){if(v==1&&m&&m.mode==2)await setze('zug_set',Math.max(0,Math.min(8000,m.vz)));await setze('zug_src',v);zfeld()}
 kl('src0',()=>quelle(0));kl('src1',()=>quelle(1));
@@ -137,6 +143,11 @@ kl('zok',async()=>{await setze('zug_set',zahl('zset')*(kal()?P('zug_spmm'):1));a
 document.querySelectorAll('[data-d]').forEach(b=>kl(b,async()=>{const a=P('zug_set');await setze('zug_set',a*(1+ +b.dataset.d));if(recAn)post('marke',{text:'Zug '+Math.round(a)+' auf '+Math.round(a*(1+ +b.dataset.d))+' Schritte/s'});await frage();zfeld()}));
 kl('rec',async()=>{if(recAn){await post('rec_stopp')}else await post('rec_start',{name:$('recn').value})});kl('markeok',async()=>{await post('marke',{text:$('marke').value});$('marke').value='';toast('Markiert','ok')});
 document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{fen=+b.dataset.f;malen()});$('c2w').onchange=()=>malen();
+// ---- Spule live
+const rpm=()=>60/P('spl_spr');function sfeld(){const v=P('spl_max')*rpm();$('sset').value=isFinite(v)?+v.toFixed(1):''}
+async function smax(u){const v=u/rpm(),q=S.params.spl_max;if(v>q.max||v<q.min)throw Error(`Möglich sind ${n(q.min*rpm(),1)} bis ${n(q.max*rpm(),1)} 1/min`);await setze('spl_max',v);if(recAn)post('marke',{text:'Spule max '+n(u,1)+' 1/min'});await frage();sfeld()}
+kl('sok',()=>smax(zahl('sset')));$('sset').onkeydown=e=>{if(e.key=='Enter')$('sok').click()};document.querySelectorAll('[data-sd]').forEach(b=>kl(b,()=>smax(P('spl_max')*rpm()*(1+ +b.dataset.sd))));
+kl('sdir',async()=>{if(m&&m.vs&&!confirm('Die Spule bremst und dreht dann anders herum. Filament kann sich lösen. Umdrehen?'))return;await setze('spl_dir',P('spl_dir')>.5?0:1);await frage();toast('Richtung der Spule geändert','ok')});
 // ---- Einzeltest
 const AX={zug:['Zugeinheit','vz','pz','zug_spmm','mm'],spl:['Spule','vs','ps','spl_spr','Umdr.'],gui:['Guide','vg','pg','gui_spmm','mm']};let halt=null;
 function losAlle(){if(halt){clearInterval(halt.t);const a=halt.a;halt=null;bef('M '+a+' 0').catch(()=>{})}}
@@ -146,7 +157,7 @@ for(const[a,[t]] of Object.entries(AX)){const r=el('input',{type:'range',min:20,
   b.onpointerdown=e=>{e.preventDefault();b.focus();los()};b.onkeydown=e=>{if(e.key==' '||e.key=='Enter'){e.preventDefault();if(!e.repeat)los()}};b.onkeyup=losAlle;b.oncontextmenu=e=>e.preventDefault();return b};
  const u=el('button',{textContent:'Richtung umdrehen',className:'still'});kl(u,async()=>{await setze(a+'_dir',P(a+'_dir')>.5?0:1);toast('Richtung geändert','ok')});
  const c=el('div',{className:'k'},el('h2',{textContent:t}),el('div',{className:'w',id:'e_'+a,textContent:'–'}),el('p',{className:'s',id:'p_'+a}),r,el('p',{className:'s'},o),el('div',{className:'z'},j(-1,'◀ zurück'),j(1,'vor ▶')),el('div',{className:'z',style:'margin-top:8px'},u));
- if(a=='gui'){const b=el('button',{textContent:'Nullpunkt hier'});kl(b,()=>bef('ZERO'));c.lastChild.append(b)}$('achsen').append(c)}
+ if(a=='gui')$('njog').append(j(-1,'◀ zurück'),j(1,'vor ▶'));$('achsen').append(c)}
 kl('man',()=>bef(m&&m.mode==1?'MODE STOP':'MODE MANUAL'));
 // ---- Kalibrieren
 async function mess(i){const ref=zahl('r'+i);$('e'+i).textContent='Messe, bitte nicht berühren …';try{const r=await post('mittel');K['s'+i]=[ref,r.d];$('e'+i).textContent=`Messuhr zeigt ${n(r.d,4)} mm, Streuung ${n(r.d_s,4)} mm`}catch(x){$('e'+i).textContent='';throw x}}
@@ -164,18 +175,21 @@ const emp=d=>async()=>{knopfda();await setze('enc_steps',Math.max(1,Math.min(40,
 const KF={zug:['zs','zm','zug_spmm'],gui:['gs','gm','gui_spmm'],spl:['ss','sm','spl_spr']};
 document.querySelectorAll('[data-k]').forEach(b=>kl(b,async()=>{const a=b.dataset.k,s=Math.round(zahl(KF[a][0]));await bef(`MOVE ${a} ${s} ${Math.round(Math.min(P(a+'_max'),a=='spl'?4000:1500))}`);K[a]=Math.abs(s)}));
 document.querySelectorAll('[data-u]').forEach(b=>kl(b,async()=>{const a=b.dataset.u;if(!K[a])throw Error('Erst die Schritte fahren');if(m.vz||m.vs||m.vg)throw Error('Fahrt läuft noch');const v=zahl(KF[a][1]);if(v<=0)throw Error('Wert muss größer als 0 sein');await bef('MODE STOP');await setze(KF[a][2],K[a]/v);toast(n(K[a]/v,2)+' übernommen','ok');K[a]=0;zfeldSpaeter()}));
-function zfeldSpaeter(){setTimeout(zfeld,500)}
+function zfeldSpaeter(){setTimeout(()=>{zfeld();sfeld()},500)}
 // ---- Parameter
 kl('save',async()=>{await bef('SAVE');toast('Im Mega gespeichert','ok')});kl('laden',async()=>{await bef('GET');await frage();ptab()});kl('def',async()=>{if(!confirm('Alle Parameter samt Kalibrierung auf Standard setzen?'))return;await bef('DEFAULTS');await frage();ptab()});
+const DRV=[200,400,800,1600,3200,6400];
 function ptab(){const t=$('ptab');t.replaceChildren();let g='';for(const p of meta.parameter){if(p.gruppe!=g){g=p.gruppe;const h=el('th',{colSpan:5,textContent:g});h.style.cssText='color:var(--cy);padding-top:18px';t.append(el('tr',{},h))}
- const q=S.params[p.name],i=el('input',{type:'number',step:'any',value:q?+q.wert.toFixed(4):'',disabled:!q,id:'i_'+p.name});i.setAttribute('aria-label',p.gruppe+' '+p.titel);
- i.onchange=async()=>{try{await setze(p.name,i.value);await frage();i.value=+P(p.name).toFixed(4);if(p.name.startsWith('zug'))zfeld()}catch(x){toast(p.titel+': '+x.message,'fehler');i.value=+P(p.name).toFixed(4)}};
+ const q=S.params[p.name],dr=p.name.endsWith('_drv'),i=dr?el('select',{id:'i_'+p.name,disabled:!q},...DRV.map(x=>el('option',{value:x,textContent:x}))):el('input',{type:'number',step:'any',value:q?+q.wert.toFixed(4):'',disabled:!q,id:'i_'+p.name});if(dr)pwert(i,q);i.setAttribute('aria-label',p.gruppe+' '+p.titel);
+ i.onchange=async()=>{try{const alt={},abh={zug_drv:['zug_max','zug_set'],spl_drv:['spl_max'],spl_gear:['spl_max'],gui_drv:['gui_max']}[p.name]||[],w0=P(p.name);for(const k of abh)alt[k]=P(k);await setze(p.name,i.value);await frage();pwert(i,S.params[p.name]);
+   if(abh.length){sfeld();zfeld();const g=abh.filter(k=>Math.abs(P(k)-alt[k]*P(p.name)/w0)>1);toast('Abhängige Werte wurden umgerechnet.'+(g.length?' Achtung: '+g.join(', ')+' liegt jetzt an der Grenze, die Höchstgeschwindigkeit hat sich geändert.':''),g.length?'fehler':'ok')}if(p.name=='spl_max'||p.name=='spl_spr')sfeld();if(p.name.startsWith('zug'))zfeld()}catch(x){toast(p.titel+': '+x.message,'fehler');pwert(i,S.params[p.name])}};
  t.append(el('tr',{},el('td',{},p.titel,el('div',{className:'s',textContent:p.hilfe||p.name})),el('td',{},i),el('td',{textContent:p.einheit}),el('td',{className:'s',textContent:`${p.min} – ${p.max}`}),el('td',{className:'s',textContent:p.std})))}}
-function psync(){for(const p of meta.parameter){const i=$('i_'+p.name),q=S.params[p.name];if(!i)continue;i.disabled=!q;if(q&&document.activeElement!=i)i.value=+q.wert.toFixed(4)}}
+function pwert(i,q){if(!q)return;const v=+q.wert.toFixed(4);if(i.tagName=='SELECT'&&![...i.options].some(o=>+o.value==v))i.append(el('option',{value:v,textContent:v}));i.value=v}
+function psync(){for(const p of meta.parameter){const i=$('i_'+p.name),q=S.params[p.name];if(!i)continue;i.disabled=!q;if(q&&document.activeElement!=i)pwert(i,q)}}
 // ---- Prozess, Rezepte, Dateien
 let prozess={};
 async function listen(){try{const r=await post('listen');prozess=r.prozess;for(const f of meta.prozess)if(document.activeElement!=$('z_'+f.name))$('z_'+f.name).value=prozess[f.name]||'';
- $('rez').replaceChildren(...(r.rezepte.length?r.rezepte.map(x=>{const a=el('button',{textContent:'Laden'}),b=el('button',{textContent:'Löschen'});kl(a,async()=>{await post('rezept_laden',{name:x});await frage();zfeld();listen();toast('Rezept '+x+' geladen','ok')});kl(b,async()=>{if(confirm('Rezept „'+x+'“ löschen?')){await post('rezept_loeschen',{name:x});listen()}});const t=el('span',{textContent:x});t.style.flex=1;return el('div',{className:'z',style:'margin-bottom:6px'},t,a,b)}):[el('p',{className:'s',textContent:'Noch keine Rezepte.'})]));
+ $('rez').replaceChildren(...(r.rezepte.length?r.rezepte.map(x=>{const a=el('button',{textContent:'Laden'}),b=el('button',{textContent:'Löschen'});kl(a,async()=>{await post('rezept_laden',{name:x});await frage();zfeld();sfeld();listen();toast('Rezept '+x+' geladen','ok')});kl(b,async()=>{if(confirm('Rezept „'+x+'“ löschen?')){await post('rezept_loeschen',{name:x});listen()}});const t=el('span',{textContent:x});t.style.flex=1;return el('div',{className:'z',style:'margin-bottom:6px'},t,a,b)}):[el('p',{className:'s',textContent:'Noch keine Rezepte.'})]));
  $('ordner').textContent='Ordner: '+r.ordner+'. Die CSV-Dateien öffnen sich direkt in Excel.';
  $('auf').replaceChildren(...(r.aufnahmen.length?r.aufnahmen.map(x=>{const i=x.info||{},d=i.durchmesser;const a=el('a',{textContent:'CSV',href:'/daten/'+encodeURIComponent(x.name)});return el('tr',{},el('td',{textContent:x.name}),el('td',{textContent:i.dauer_s?n(i.dauer_s/60,1)+' min':'–'}),el('td',{textContent:i.laenge_m!=null?n(i.laenge_m,1)+' m':'–'}),el('td',{textContent:d?`${n(d.mittel,3)} ± ${n(d.streuung,3)} mm`:'–'}),el('td',{textContent:d?n(d.in_toleranz_prozent,1)+' %':'–'}),el('td',{},a))}):[el('tr',{},el('td',{colSpan:6,textContent:'Noch keine Aufzeichnung. Starte eine unter Betrieb.'}))]))}catch(x){toast(x.message,'fehler')}}
 kl('prozok',async()=>{const w={};for(const f of meta.prozess)w[f.name]=$('z_'+f.name).value;await post('prozess',{werte:w});prozess=w;toast('Gespeichert','ok')});
@@ -186,7 +200,9 @@ function zeig(){const on=S.verbunden&&S.frisch,md=m?m.mode:0,fl=m?m.flags:0,steh
  $('con').textContent=S.verbunden||S.sucht?'Trennen':'Verbinden';$('port').disabled=S.verbunden;$('modus').textContent=on?MO[md]:'–';$('modus').style.color=on&&md?'var(--gr)':'';
  recAn=!!S.rec;$('rec').textContent=recAn?'Beenden':'Starten';$('rec').disabled=!on&&!recAn;$('markeok').disabled=!recAn;
  $('recinfo').textContent=recAn?`● ${n(S.rec.dauer/60,1)} min${kal()?', '+n(S.rec.schritte/P('zug_spmm')/1000,1)+' m':''}`:'';
- $('run').disabled=!on||md==2||(md==1&&!steht);$('aus').disabled=!on||!md;$('span').disabled=!on||md!=2;$('span').textContent=m&&m.spool?'Spule + Guide aus':'Spule + Guide an';$('null1').disabled=!on||(m&&m.vg!=0);
+ $('run').disabled=!on||md==2||(md==1&&!steht);$('aus').disabled=!on||!md;$('span').disabled=!on||md!=2;$('span').textContent=m&&m.spool?'Spule + Guide aus':'Spule + Guide an';$('null1').disabled=!on||(m&&m.vg!=0);const v23=!!S.params.spl_drv,ns=fl&F.NZ?'Nullpunkt fehlt: unter Kalibrieren einmal speichern.':fl&F.PM?'Position aus dem Speicher. Einmal zum Nullpunkt fahren und kurz prüfen.':'Nullpunkt gespeichert.';
+ for(const i of['home','home2'])$(i).disabled=!on||!v23||!!(fl&F.NZ)||(m&&(m.spool||m.vg!=0));$('nst').textContent=$('nst2').textContent=on?(v23?ns:'Dafür brauchst du die Mega-Firmware 2.3.'):'';
+ for(const i of['sset','sok'])$(i).disabled=!on;document.querySelectorAll('[data-sd]').forEach(b=>b.disabled=!on);$('sdir').disabled=!on||(!v23&&(md!=0||!steht));$('shin').textContent=on&&P('spl_spr')>0?`Jetzt ${n(m.vs*rpm(),1)} von max. ${n(P('spl_max')*rpm(),1)} 1/min, Richtung ${P('spl_dir')>.5?'CW':'CCW'}`:'';
  $('man').disabled=!on||md==2||(!md&&!steht);$('man').textContent=md==1?'Einzelbetrieb ausschalten':'Einzelbetrieb einschalten';$('man').className=md==1?'aktiv':'';
  document.querySelectorAll('.jog,[data-k]').forEach(b=>b.disabled=!on||md!=1);document.querySelectorAll('.still').forEach(b=>b.disabled=!on||md!=0||!steht);
  for(const i of['save','def'])$(i).disabled=!on||md!=0||!steht;$('laden').disabled=!on;$('src0').className=P('zug_src')<.5?'aktiv':'';$('src1').className=P('zug_src')>.5?'aktiv':'';
@@ -219,7 +235,7 @@ function malen(){if(secs[0].hidden)return;const s=P('dia_set'),t=P('dia_tol');ku
 let erst=true,war=false;
 async function frage(){const j=await(await fetch(`/api/zustand?${nr}&${mnr}`)).json();S=j;if(j.nr<nr){V=[];nr=0;return}nr=j.nr;V.push(...j.werte);if(V.length>18000)V=V.slice(-18000);if(V.length)m=V[V.length-1];
  for(const x of j.meldungen){mnr=x.nr;$('log').prepend(el('div',{textContent:x.zeit+'  '+x.text,className:x.art=='fehler'?'bad':''}));if(!erst)toast(x.text,x.art)}erst=false;
- if(j.verbunden&&!war){zfeld();ports()}war=j.verbunden&&Object.keys(j.params).length>0}
+ if(j.verbunden&&!war){zfeld();sfeld();ports()}war=j.verbunden&&Object.keys(j.params).length>0}
 async function takt(){try{await frage();zeig();if(!secs[3].hidden)psync()}catch(e){S={verbunden:false,params:S.params};zeig();$('verb').textContent='Python-Programm läuft nicht'}setTimeout(takt,200)}
 setInterval(malen,400);addEventListener('resize',malen);
 (async()=>{meta=await(await fetch('/api/meta')).json();$('proz').replaceChildren(...meta.prozess.map(f=>el('label',{},f.titel+(f.einheit?' ('+f.einheit+')':''),el('input',{id:'z_'+f.name,inputMode:f.typ=='zahl'?'decimal':'text'}))));ptab();reiter(0);await ports();listen();takt()})();

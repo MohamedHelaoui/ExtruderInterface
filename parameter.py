@@ -3,6 +3,10 @@ Spalten: Name, Standard, Min, Max, Einheit, Gruppe, Bezeichnung, Erklaerung, Art
 Art: "maschine" = Kalibrierung/Einstellung der Anlage, "rezept" = wird pro Material gespeichert."""
 
 PARAMETER = [
+    ("zug_drv", 1600, 200, 51200, "Schritte/Umdr.", "Treiber (DIP-Schalter)", "Zug: Schritte pro Motorumdrehung", "Wie am TB6600 mit S1 bis S3 eingestellt", "maschine"),
+    ("spl_drv", 3200, 200, 51200, "Schritte/Umdr.", "Treiber (DIP-Schalter)", "Spule: Schritte pro Motorumdrehung", "Wie am TB6600 mit S1 bis S3 eingestellt", "maschine"),
+    ("spl_gear", 5, 0.1, 200, "1:x", "Treiber (DIP-Schalter)", "Spule: Getriebe", "5 = der Motor dreht fünfmal pro Spulenumdrehung", "maschine"),
+    ("gui_drv", 6400, 200, 51200, "Schritte/Umdr.", "Treiber (DIP-Schalter)", "Guide: Schritte pro Motorumdrehung", "Wie am TB6600 mit S1 bis S3 eingestellt", "maschine"),
     ("zug_max", 1500, 50, 8000, "Schritte/s", "Zugeinheit", "Maximale Geschwindigkeit", "Poti ganz rechts = dieser Wert", "rezept"),
     ("zug_acc", 500, 20, 50000, "Schritte/s²", "Zugeinheit", "Beschleunigung", "Klein = sanfter, das Filament reißt weniger leicht", "maschine"),
     ("zug_dir", 0, 0, 1, "0/1", "Zugeinheit", "Drehrichtung", "Umdrehen, wenn der Zug rückwärts läuft", "maschine"),
@@ -17,6 +21,7 @@ PARAMETER = [
     ("gui_acc", 5000, 20, 50000, "Schritte/s²", "Guide", "Beschleunigung", "", "maschine"),
     ("gui_dir", 0, 0, 1, "0/1", "Guide", "Drehrichtung", "", "maschine"),
     ("gui_spmm", 799.54, 1, 20000, "Schritte/mm", "Guide", "Schritte pro mm", "8-mm-Spindel mit 6400 Schritten/Umdrehung", "maschine"),
+    ("gui_start", 0, -50, 300, "mm", "Guide", "Startpunkt der Wicklung", "0 = genau am gespeicherten Nullpunkt, sonst Verschiebung nach rechts", "rezept"),
     ("gui_width", 45, 1, 300, "mm", "Guide", "Wickelbreite", "Innenbreite der Spule minus Filamentdicke", "rezept"),
     ("gui_pitch", 1.75, 0.1, 10, "mm/Umdr.", "Guide", "Lagenabstand", "Etwa Filamentdurchmesser, etwas mehr gegen Überlappen", "rezept"),
     ("dan_min", 250, 0, 720, "°", "Spannung (Winkel)", "Winkel: Spule volle Geschwindigkeit", "", "maschine"),

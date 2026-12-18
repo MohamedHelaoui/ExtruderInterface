@@ -45,10 +45,14 @@ class DemoMega:
         elif c == "SET":
             n, v = w[1], float(w[2]); lo, hi = self.lim[n]
             if not lo <= v <= hi: e = "ausserhalb der Grenzen"
-            elif n.endswith(("_dir", "_spmm", "_spr")) and not still: e = "nur im Stillstand"
+            elif (n in ("zug_dir", "gui_dir") or n.endswith(("_spmm", "_spr", "_drv", "_gear"))) and not still: e = "nur im Stillstand"
             elif n == "dan_min" and v > self.p["dan_max"] - 5: e = "dan_min muss unter dan_max liegen"
             elif n == "dan_max" and v < self.p["dan_min"] + 5: e = "dan_max muss ueber dan_min liegen"
-            else: self.p[n] = v; self.dirty = True; return self.say(f"OK SET {n} {v:.4f}")
+            else:
+                for a, l in (("zug_drv", ("zug_spmm", "zug_max", "zug_acc", "zug_set")), ("spl_drv", ("spl_spr", "spl_max", "spl_acc")), ("spl_gear", ("spl_spr", "spl_max", "spl_acc")), ("gui_drv", ("gui_spmm", "gui_max", "gui_acc"))):
+                    if n == a:
+                        for k in l: self.p[k] = min(max(self.p[k] * v / self.p[n], self.lim[k][0]), self.lim[k][1])
+                self.p[n] = v; self.dirty = True; return self.say(f"OK SET {n} {v:.4f}")
         elif c in ("SAVE", "DEFAULTS"):
             if not still: e = "nur im Stillstand"
             else:
@@ -62,7 +66,7 @@ class DemoMega:
         elif c == "SPOOL":
             if w[1] == "0": self.spool = False
             elif self.mode != 2: e = "nur im Betrieb"
-            elif not self.zero: e = "Guide-Nullpunkt fehlt"
+            elif not self.zero: e = "Guide Null fehlt"
             else: self.spool = True
         elif c in ("M", "MOVE"):
             i = AX.index(w[1])
@@ -71,6 +75,10 @@ class DemoMega:
                 self.ziel[i], self.jog[i] = float(w[2]), time.time(); return
             else: self.move[i] = [self.pos[i] + int(w[2]), abs(float(w[3]))]
         elif c == "ZERO": self.pos[2] = 0.0; self.zero = True; self.gdir = 1
+        elif c == "HOME":
+            if not self.zero: e = "Guide Null fehlt"
+            elif self.spool: e = "erst Spule ausschalten"
+            else: self.move[2] = [round(self.p["gui_start"] * self.p["gui_spmm"]), self.p["gui_max"]]
         elif c == "ACK": self.trip = False
         self.say(f"ERR {c} {e}" if e else f"OK {c}")
 
@@ -83,7 +91,7 @@ class DemoMega:
             if self.spool:
                 a = min(max(self.winkel, p["dan_min"]), p["dan_max"])
                 self.ziel[1] = p["spl_max"] * (p["dan_max"] - a) / (p["dan_max"] - p["dan_min"])
-                x = self.pos[2] / p["gui_spmm"]
+                x = self.pos[2] / p["gui_spmm"] - p["gui_start"]
                 self.gdir = -1 if x >= p["gui_width"] else 1 if x <= 0 else self.gdir
                 self.ziel[2] = self.gdir * self.v[1] / p["spl_spr"] * p["gui_pitch"] * p["gui_spmm"]
             else: self.ziel[1] = self.ziel[2] = 0.0

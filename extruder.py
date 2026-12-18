@@ -158,6 +158,7 @@ class Anlage:
     def setze(self, name, wert):
         r = self.befehl(f"SET {name} {float(wert):.6g}").split()
         self.params[r[0]]["wert"] = float(r[1])
+        if name.endswith(("_drv", "_gear")): self.lade_params()        # der Mega hat abhaengige Werte umgerechnet
 
     def _lesen(self, s):
         buf = b""
@@ -271,7 +272,7 @@ class Anlage:
 
 A = None
 FW = firmware_im_ordner()
-ERLAUBT = re.compile(r"(MODE (STOP|MANUAL|RUN)|SPOOL [01]|ZERO|ACK|SAVE|DEFAULTS|GET|M (zug|spl|gui) -?\d{1,5}(\.\d+)?|MOVE (zug|spl|gui) -?\d{1,8} \d{1,5})")
+ERLAUBT = re.compile(r"(MODE (STOP|MANUAL|RUN)|SPOOL [01]|ZERO|HOME|ACK|SAVE|DEFAULTS|GET|M (zug|spl|gui) -?\d{1,5}(\.\d+)?|MOVE (zug|spl|gui) -?\d{1,8} \d{1,5})")
 
 
 def api(pfad, q):
@@ -298,13 +299,19 @@ def api(pfad, q):
         return {"rezepte": sorted(p.stem for p in REZEPTE.glob("*.json")), "aufnahmen": auf, "ordner": str(DATEN), "prozess": A.prozess}
     elif pfad == "rezept_speichern":
         if not A.params: raise Fehler("Bitte erst verbinden")
-        schreib_json(REZEPTE / (datei(q["name"]) + ".json"), {"parameter": {k: A.params[k]["wert"] for k in REZEPT}, "prozess": A.prozess})
+        schreib_json(REZEPTE / (datei(q["name"]) + ".json"), {
+            "parameter": {k: A.params[k]["wert"] for k in REZEPT if k in A.params}, "prozess": A.prozess,
+            "treiber": {k: A.params[k]["wert"] for k in ("zug_drv", "spl_drv", "spl_gear") if k in A.params}})
     elif pfad == "rezept_laden":
         r = lies_json(REZEPTE / (datei(q["name"]) + ".json"), None)
         if not r: raise Fehler("Rezept nicht lesbar")
         if A.verlauf and A.verlauf[-1]["mode"]: raise Fehler("Rezept bitte nur im Stillstand laden")
         for k in REZEPT:
-            if k in r["parameter"]: A.setze(k, r["parameter"][k])
+            if k not in r["parameter"] or k not in A.params: continue
+            w = r["parameter"][k]; q = A.params[k]
+            for t in {"zug_max": ["zug_drv"], "zug_set": ["zug_drv"], "spl_max": ["spl_drv", "spl_gear"]}.get(k, []):
+                if t in r.get("treiber", {}) and t in A.params: w *= A.params[t]["wert"] / r["treiber"][t]    # Treiber seitdem umgestellt
+            A.setze(k, min(max(w, q["min"]), q["max"]))
         A.prozess = r.get("prozess", {}); A.merke()
     elif pfad == "rezept_loeschen": (REZEPTE / (datei(q["name"]) + ".json")).unlink(missing_ok=True)
     else: raise Fehler("Unbekannte Anfrage")

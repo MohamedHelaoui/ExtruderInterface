@@ -28,11 +28,12 @@ Ohne Filament und mit der Hand am Hauptschalter. Der STOPP-Knopf ist Software un
 2. **Einzeltest:** jeden Motor langsam (200 Schritte/s) in beide Richtungen. „vor“ muss heißen: Zug zieht weg von der Düse, Spule wickelt auf, Guide fährt vom Nullpunkt weg. Sonst „Richtung umdrehen“.
 3. **Sensoren:** Schenkel bewegen, Messuhr anheben, Werte beobachten.
 4. **Kalibrieren:** der Reihe nach 1 bis 6, danach Parameter → „Im Mega speichern“.
-5. **Betrieb:** Zug ohne Spule starten, danach Guide-Nullpunkt setzen und die Spule zuschalten.
+5. **Betrieb:** Zug ohne Spule starten, danach „Guide zum Nullpunkt“ und die Spule zuschalten.
 
 ## Was sich gegenüber v1 ändert
 - Der Durchmesser-PID ist noch nicht enthalten, er kommt zuletzt.
-- Nach jedem Einschalten muss der Guide-Nullpunkt gesetzt werden, sonst startet die Spule nicht.
+- Der Guide-Nullpunkt wird einmal unter Kalibrieren gespeichert und bleibt nach dem Ausschalten erhalten. Neu speichern nach: Strom weg während der Fahrt, Guide von Hand verschoben, Not-Aus während der Fahrt.
+- DIP-Schalter am TB6600 geändert? Nur den Wert unter Parameter → Treiber anpassen, alle abhängigen Werte werden umgerechnet.
 - Fällt der Winkelsensor aus, stoppt die Spule. Der Zug läuft weiter.
 - Fällt der PC im Betrieb weg, stoppt nach 2 s alles. Abschaltbar mit `com_stop = 0`. Vom Drehknopf gestartet läuft die Anlage ohne PC.
 - Poti, Display und Drehknopf funktionieren weiter, das Menü ist neu.
