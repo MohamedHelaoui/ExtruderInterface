@@ -422,6 +422,10 @@ class Web(BaseHTTPRequestHandler):
         except (KeyError, ValueError, TypeError, OSError) as e: self.antwort(400, {"fehler": f"Ungültige Eingabe: {e}"})
 
 
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = os.name != "nt"                              # unter Windows koennten sonst zwei Programme denselben Port belegen
+
+
 def main():
     global A, PI
     ap = argparse.ArgumentParser(); ap.add_argument("--demo", action="store_true"); ap.add_argument("--http", type=int, default=8321)
@@ -430,9 +434,12 @@ def main():
 
     def ende(*_): raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, ende)                                # Herunterfahren und Neustart stoppen die Motoren sauber
+    url = f"http://127.0.0.1:{a.http}"
+    try: srv = Server(("127.0.0.1", a.http), Web)                      # vor der Anlage, damit nur ein Programm den USB-Port nimmt
+    except OSError:
+        print("\n*** Die Steuerung läuft schon in einem anderen Fenster. Bitte das alte schwarze Fenster schließen und neu starten. ***\n"); return
     A = Anlage(); A.auto = a.pi and not a.demo
     if a.demo: A.verbinde("demo")
-    srv = ThreadingHTTPServer(("127.0.0.1", a.http), Web); url = f"http://127.0.0.1:{a.http}"
     print(f"Extruder-Steuerung: {url}\nBeenden mit Strg+C (stoppt auch die Motoren)")
     if not a.kein_browser: webbrowser.open(url)
     try: srv.serve_forever()
