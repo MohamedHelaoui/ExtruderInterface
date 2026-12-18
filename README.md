@@ -19,7 +19,7 @@ Messdaten, Rezepte und Einstellungen bleiben bei Updates erhalten. Programmdatei
 Die alten Sketche behalten. Die Einstellungen von v1 im EEPROM werden nicht überschrieben, du kannst also jederzeit zurück.
 
 1. **Mega:** `Arduino/Extruder_Mega_v2` hochladen. Bibliothek: dieselbe `LiquidCrystal_I2C` wie bisher. AccelStepper und PID werden nicht mehr gebraucht.
-2. **Uno:** vor dem Hochladen nachsehen, in welchen Pins REQ, DATA und CLOCK stecken, und oben im Sketch `PINS_WIE_SCHALTPLAN` auf 1 oder 0 stellen. Läuft der Uno heute schon richtig, kannst du ihn vorerst auch so lassen: Die neue Mega-Firmware versteht den alten Sketch.
+2. **Uno:** `Arduino/Messuhr_Uno_v2` hochladen. Die Pins 3, 4, 6 und 7 sind schon richtig eingestellt. Der alte `Sender.ino` funktioniert auch weiter, meldet aber keinen Fehler, wenn die Messuhr ausfällt.
 
 ## Erster Start an der Maschine
 Ohne Filament und mit der Hand am Hauptschalter. Der STOPP-Knopf ist Software und **kein Not-Aus**.

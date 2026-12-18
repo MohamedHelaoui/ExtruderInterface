@@ -6,23 +6,13 @@
    - Der Wert wird vor dem Senden fertig kopiert (kein halber Text mehr).
    Die Nachricht bleibt "+1.750mm", passt also auch zur alten Mega-Firmware.
 
-   >>> VOR DEM HOCHLADEN: PINS PRUEFEN! <<<
-   Sender.ino und Schaltplan widersprechen sich. Schau, wo die Kabel stecken:
-                      Schaltplan   Sender.ino
-     REQ Ausgang          2            6
-     REQ Ruecklesen       3            7
-     DATA                 4            3
-     CLOCK (Verstaerker)  5            4
+   Pins wie in Sender.ino, an der Anlage geprueft (18.12.2026):
+     REQ Ausgang 6, REQ Ruecklesen 7, DATA 3, CLOCK (Verstaerker) 4
+   Im Schaltplan vom 24.10. stehen noch die alten Pins 2, 3, 4, 5.
    ========================================================================== */
 #include <Wire.h>
 
-#define PINS_WIE_SCHALTPLAN 1      // 1 = Schaltplan, 0 = Sender.ino
-
-#if PINS_WIE_SCHALTPLAN
-const uint8_t PIN_REQ = 2, PIN_REQ_READ = 3, PIN_DAT = 4, PIN_CLK = 5;
-#else
 const uint8_t PIN_REQ = 6, PIN_REQ_READ = 7, PIN_DAT = 3, PIN_CLK = 4;
-#endif
 
 const unsigned long READ_INTERVAL = 200, EDGE_TIMEOUT = 200;   // ms
 volatile char msg[9] = "ERR     ";                              // immer genau 8 Zeichen
