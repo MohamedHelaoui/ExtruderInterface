@@ -43,6 +43,13 @@ FELDER = ("name", "std", "min", "max", "einheit", "gruppe", "titel", "hilfe", "a
 LISTE = [dict(zip(FELDER, p)) for p in PARAMETER]
 REZEPT = [p["name"] for p in LISTE if p["art"] == "rezept"]
 
+# Was eine Variante umschaltet: alles zum Ausprobieren. Kalibrierung, Drehrichtungen und der Massstab
+# (Sollwert, Toleranz) gehoeren nicht dazu, sonst waeren die Ergebnisse nicht vergleichbar.
+VARIANTE = ["zug_set", "zug_max", "zug_acc", "spl_max", "spl_acc", "dan_min", "dan_max", "dan_filt", "gui_start", "gui_width", "gui_pitch", "gui_max", "gui_acc"]
+# Diese Werte sind Schritte und haengen daher von Treiber und Getriebe ab
+SKALIERT = {"zug_max": ["zug_drv"], "zug_set": ["zug_drv"], "zug_acc": ["zug_drv"], "spl_max": ["spl_drv", "spl_gear"], "spl_acc": ["spl_drv", "spl_gear"],
+            "gui_max": ["gui_drv"], "gui_acc": ["gui_drv"]}
+
 # Werte, die der Arduino nicht kennt. Sie werden von Hand eingetragen und mit jeder Aufzeichnung gespeichert.
 PROZESS = [dict(zip(("name", "titel", "einheit", "typ"), p)) for p in [
     ("material", "Material", "", "text"),

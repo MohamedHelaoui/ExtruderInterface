@@ -58,5 +58,6 @@ Ohne Filament und mit der Hand am Hauptschalter. Der STOPP-Knopf ist Software un
 | `demo.py` | virtuelle Anlage |
 | `daten/` | Aufzeichnungen: CSV mit Messwerten, JSON mit Einstellungen und Auswertung |
 | `rezepte/` | gespeicherte Rezepte |
+| `varianten/` | Parameter-Varianten zum Umschalten und Vergleichen |
 
 Das Protokoll steht oben in `Extruder_Mega_v2.ino`.

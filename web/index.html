@@ -63,6 +63,7 @@ ol{margin:0 0 10px;padding-left:20px}a{color:var(--cy)}
   <div class="k"><h2>Aufzeichnung</h2><div class="z" style="margin-bottom:10px"><input id="recn" placeholder="Name, z. B. PLA Versuch 3" aria-label="Name der Aufzeichnung"><button id="rec">Starten</button></div>
    <div class="z"><input id="marke" placeholder="Was wurde geändert?" aria-label="Markierung"><button id="markeok">Markieren</button></div></div>
  </div>
+ <div class="k" style="margin-bottom:14px"><div class="z"><h2 style="margin:0">Variante</h2><span id="vlist" class="z"></span><span class="s" id="vst"></span></div></div>
  <div class="k" style="margin-bottom:14px"><div class="z"><h2 style="margin:0">Durchmesser</h2><span class="frei"></span><button data-f="60">1 min</button><button data-f="300">5 min</button><button data-f="1800">30 min</button></div>
   <p id="stat" class="s" style="margin:8px 0"></p><canvas id="c1"></canvas></div>
  <div class="k" style="margin-bottom:14px"><div class="z"><h2 style="margin:0">Verlauf</h2><select id="c2w" style="flex:none" aria-label="Messgröße"><option value="vz">Zug (Schritte/s)</option><option value="winkel">Winkel (°)</option><option value="vs">Spule (Schritte/s)</option></select></div><canvas id="c2"></canvas></div>
@@ -104,6 +105,12 @@ ol{margin:0 0 10px;padding-left:20px}a{color:var(--cy)}
  <div class="z" style="margin-bottom:14px"><button class="los" id="save">Im Mega speichern</button><button id="laden">Neu lesen</button><button id="def">Standardwerte laden</button><span class="s" id="uns"></span></div>
  <div class="k sc"><table><thead><tr><th>Parameter</th><th>Wert</th><th>Einheit</th><th>Grenzen</th><th>Standard</th></tr></thead><tbody id="ptab"></tbody></table></div></section>
 
+<section data-t="Varianten">
+ <div class="k" style="margin-bottom:14px"><h2>Aktuelle Werte als Variante speichern</h2><div class="z"><input id="vn" placeholder="Name, z. B. Zug schnell" aria-label="Name der Variante"><input id="vno" placeholder="Notiz (optional)" aria-label="Notiz zur Variante"><button class="los" id="vok">Speichern</button></div>
+  <p class="s" style="margin:10px 0 0">Zum Vergleichen: Aufzeichnung starten, Variante laden, ein paar Minuten laufen lassen, nächste laden. Nach jedem Wechsel zählt die Messung erst, wenn die Änderung an der Messuhr angekommen ist.</p></div>
+ <div class="k"><h2>Vergleich</h2><p class="warn" id="vpoti" hidden>Der Zug steht auf Poti. Die Zuggeschwindigkeit der Variante wirkt nur mit der Einstellung „PC“ (unter Betrieb).</p><div class="sc"><table id="vtab"></table></div>
+  <p class="s" style="margin:10px 0 0">Beste Variante = kleinste Abweichung vom Sollwert, erst ab 2 Minuten Messzeit. Kalibrierung, Drehrichtungen, Sollwert und Toleranz gehören nicht zur Variante und bleiben beim Umschalten gleich.</p></div></section>
+
 <section data-t="Prozess &amp; Rezepte">
  <div class="g"><div class="k" style="grid-column:span 2;min-width:0"><h2>Prozesswerte von Hand</h2><p class="s">Diese Werte kennt der Arduino nicht (Brabender, Wasser, Material). Sie werden mit jeder Aufzeichnung gespeichert, damit du Versuche vergleichen kannst.</p>
   <div class="g" id="proz" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))"></div><button id="prozok">Speichern</button></div>
@@ -131,7 +138,7 @@ const bef=t=>post('befehl',{text:t}), setze=(k,v)=>post('setze',{name:k,wert:v})
 function kl(b,f){(typeof b=='string'?$(b):b).addEventListener('click',async e=>{try{await f(e)}catch(x){toast(x.message,'fehler')}})}
 // ---- Reiter
 const secs=[...document.querySelectorAll('section')];
-function reiter(i){secs.forEach((s,j)=>{s.hidden=i!=j;$('nav').children[j].setAttribute('aria-selected',i==j)});if(i>=4)listen();malen()}
+function reiter(i){secs.forEach((s,j)=>{s.hidden=i!=j;$('nav').children[j].setAttribute('aria-selected',i==j)});if(i>=4)listen();if(secs[i].dataset.t=='Varianten')vlade();malen()}
 secs.forEach((s,i)=>{const b=el('button',{textContent:s.dataset.t});b.setAttribute('role','tab');b.onclick=()=>reiter(i);$('nav').append(b)});
 // ---- Verbindung
 async function ports(){const r=await post('ports');$('port').replaceChildren(...r.ports.map(p=>el('option',{value:p.port,textContent:p.text||p.port})),el('option',{value:'demo',textContent:'Demo (ohne Maschine)'}));
@@ -148,7 +155,7 @@ kl('src0',()=>quelle(0));kl('src1',()=>quelle(1));
 function zfeld(){const v=P('zug_set');$('zset').value=isFinite(v)?+(kal()?v/P('zug_spmm'):v).toFixed(kal()?3:0):'';$('zein').textContent=kal()?'mm/s':'Schritte/s'}
 kl('zok',async()=>{await setze('zug_set',zahl('zset')*(kal()?P('zug_spmm'):1));await frage();zfeld()});$('zset').onkeydown=e=>{if(e.key=='Enter')$('zok').click()};
 document.querySelectorAll('[data-d]').forEach(b=>kl(b,async()=>{const a=P('zug_set');await setze('zug_set',a*(1+ +b.dataset.d));if(recAn)post('marke',{text:'Zug '+Math.round(a)+' auf '+Math.round(a*(1+ +b.dataset.d))+' Schritte/s'});await frage();zfeld()}));
-kl('rec',async()=>{if(recAn){await post('rec_stopp')}else await post('rec_start',{name:$('recn').value})});kl('markeok',async()=>{await post('marke',{text:$('marke').value});$('marke').value='';toast('Markiert','ok')});
+kl('rec',async()=>{if(recAn){await post('rec_stopp');vlade()}else await post('rec_start',{name:$('recn').value})});kl('markeok',async()=>{await post('marke',{text:$('marke').value});$('marke').value='';toast('Markiert','ok')});
 document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{fen=+b.dataset.f;malen()});$('c2w').onchange=()=>malen();
 // ---- Spule live
 const rpm=()=>60/P('spl_spr');function sfeld(){const v=P('spl_max')*rpm();$('sset').value=isFinite(v)?+v.toFixed(1):''}
@@ -193,6 +200,22 @@ function ptab(){const t=$('ptab');t.replaceChildren();let g='';for(const p of me
  t.append(el('tr',{},el('td',{},p.titel,el('div',{className:'s',textContent:p.hilfe||p.name})),el('td',{},i),el('td',{textContent:p.einheit}),el('td',{className:'s',textContent:`${p.min} – ${p.max}`}),el('td',{className:'s',textContent:p.std})))}}
 function pwert(i,q){if(!q)return;const v=+q.wert.toFixed(4);if(i.tagName=='SELECT'&&![...i.options].some(o=>+o.value==v))i.append(el('option',{value:v,textContent:v}));i.value=v}
 function psync(){for(const p of meta.parameter){const i=$('i_'+p.name),q=S.params[p.name];if(!i)continue;i.disabled=!q;if(q&&document.activeElement!=i)pwert(i,q)}}
+// ---- Varianten
+let VA=[];
+async function vlade(){VA=(await post('varianten')).varianten;vzeig();vtab()}
+async function vwahl(v){if(m&&m.mode==2&&!confirm(`Auf „${v.name}“ umschalten? Die Motoren ändern sofort ihre Geschwindigkeit.`))return;await post('variante_laden',{name:v.name});await frage();ptab();zfeld();sfeld();await vlade();toast('Variante „'+v.name+'“ geladen','ok')}
+function vzeig(){$('vlist').replaceChildren(...VA.map(v=>{const b=el('button',{textContent:v.name,className:'vb'});b.dataset.n=v.name;kl(b,()=>vwahl(v));return b}),...(VA.length?[]:[el('span',{className:'s',textContent:'Noch keine. Unter „Varianten“ speicherst du die aktuellen Werte.'})]));vakt()}
+function vakt(){const a=S.variante,on=S.verbunden&&S.frisch;document.querySelectorAll('.vb').forEach(b=>{b.disabled=!on;b.classList.toggle('aktiv',!!a&&a.name==b.dataset.n)});
+ $('vst').textContent=!on||!VA.length?'':!a?'Aktuelle Werte gehören zu keiner Variante':m&&m.mode==2?(a.warten?`Messung zählt in ${a.warten} s`:S.rec?'Messung zählt':'Zum Vergleichen die Aufzeichnung starten'):'';$('vpoti').hidden=!on||P('zug_src')>.5;$('vok').disabled=!on}
+function vtab(){const t=$('vtab');t.replaceChildren();if(!VA.length){t.append(el('tr',{},el('td',{textContent:'Noch keine Varianten gespeichert.'})));return}
+ const gut=VA.filter(v=>v.ergebnis&&v.ergebnis.sekunden>=120),best=gut.length>1?gut.reduce((a,b)=>b.ergebnis.fehler<a.ergebnis.fehler?b:a):null;
+ const z=(k,f,e='')=>el('tr',{},el('th',{textContent:k}),...VA.map(v=>{const x=f(v),d=el('td');d.append(x instanceof Node?x:String(x));if(v==best)d.style.background='rgba(52,211,153,.10)';return d}),el('td',{className:'s',textContent:e}));
+ const e=(f)=>v=>v.ergebnis?f(v.ergebnis):'–',kopf=(x)=>{const h=el('th',{colSpan:VA.length+2,textContent:x});h.style.cssText='color:var(--cy);padding-top:16px';return el('tr',{},h)};
+ t.append(z('',v=>el('div',{},el('b',{textContent:v.name}),v==best?el('div',{className:'ok',textContent:'Beste'}):'',el('div',{className:'s',textContent:v.notiz}))),
+  z('',v=>{const d=el('div',{className:'z'}),a=el('button',{textContent:'Laden',className:'vb'}),b=el('button',{textContent:'Löschen'});a.dataset.n=v.name;kl(a,()=>vwahl(v));kl(b,async()=>{if(confirm('Variante „'+v.name+'“ löschen?')){await post('variante_loeschen',{name:v.name});vlade()}});d.append(a,b);return d}),
+  kopf('Ergebnis aus den Aufzeichnungen'),z('Messzeit',e(x=>n(x.sekunden/60,1)),'min'),z('Abweichung vom Sollwert',e(x=>n(x.fehler,4)),'mm'),z('Mittel',e(x=>n(x.mittel,3)),'mm'),z('Streuung',e(x=>n(x.streuung,4)),'mm'),z('Min – Max',e(x=>n(x.min,3)+' – '+n(x.max,3)),'mm'),z('In Toleranz',e(x=>n(x.toleranz,1)),'%'),kopf('Werte (Unterschiede hervorgehoben)'));
+ for(const p of meta.parameter.filter(p=>meta.variante.includes(p.name))){const w=VA.map(v=>v.jetzt[p.name]),u=w.some(x=>Math.abs(x-w[0])>1e-3),r=z(p.gruppe+': '+p.titel,v=>n(v.jetzt[p.name],2).replace(/,?0+$/,x=>x.startsWith(',')?'':x),p.einheit);if(u)for(const d of[...r.children].slice(1,-1)){d.style.color='var(--am)';d.style.fontWeight=700}t.append(r)}vakt()}
+kl('vok',async()=>{const x=$('vn').value.trim();if(!x)throw Error('Bitte einen Namen eingeben');if(VA.some(v=>v.name==x)&&!confirm('„'+x+'“ überschreiben? Bisherige Ergebnisse zählen dann nicht mehr, wenn sich Werte geändert haben.'))return;await post('variante_speichern',{name:x,notiz:$('vno').value});$('vn').value=$('vno').value='';await frage();await vlade();toast('Variante gespeichert','ok')});
 // ---- Prozess, Rezepte, Dateien
 let prozess={};
 async function listen(){try{const r=await post('listen');prozess=r.prozess;for(const f of meta.prozess)if(document.activeElement!=$('z_'+f.name))$('z_'+f.name).value=prozess[f.name]||'';
@@ -215,6 +238,7 @@ function zeig(){const on=S.verbunden&&S.frisch,md=m?m.mode:0,fl=m?m.flags:0,steh
  $('recinfo').textContent=recAn?`● ${n(S.rec.dauer/60,1)} min${kal()?', '+n(S.rec.schritte/P('zug_spmm')/1000,1)+' m':''}`:'';
  $('run').disabled=!on||md==2||(md==1&&!steht);$('aus').disabled=!on||!md;$('span').disabled=!on||md!=2;$('span').textContent=m&&m.spool?'Spule + Guide aus':'Spule + Guide an';$('null1').disabled=!on||(m&&m.vg!=0);const v23=!!S.params.spl_drv,ns=fl&F.NZ?'Nullpunkt fehlt: unter Kalibrieren einmal speichern.':fl&F.PM?'Position aus dem Speicher. Einmal zum Nullpunkt fahren und kurz prüfen.':'Nullpunkt gespeichert.';
  for(const i of['home','home2'])$(i).disabled=!on||!v23||!!(fl&F.NZ)||(m&&(m.spool||m.vg!=0));$('nst').textContent=$('nst2').textContent=on?(v23?ns:'Dafür brauchst du die Mega-Firmware 2.3.'):'';
+ vakt();
  for(const i of['sset','sok'])$(i).disabled=!on;document.querySelectorAll('[data-sd]').forEach(b=>b.disabled=!on);$('sdir').disabled=!on||(!v23&&(md!=0||!steht));$('shin').textContent=on&&P('spl_spr')>0?`Jetzt ${n(m.vs*rpm(),1)} von max. ${n(P('spl_max')*rpm(),1)} 1/min, Richtung ${P('spl_dir')>.5?'CW':'CCW'}`:'';
  $('man').disabled=!on||md==2||(!md&&!steht);$('man').textContent=md==1?'Einzelbetrieb ausschalten':'Einzelbetrieb einschalten';$('man').className=md==1?'aktiv':'';
  document.querySelectorAll('.jog,[data-k]').forEach(b=>b.disabled=!on||md!=1);document.querySelectorAll('.still').forEach(b=>b.disabled=!on||md!=0||!steht);
@@ -251,5 +275,5 @@ async function frage(){const j=await(await fetch(`/api/zustand?${nr}&${mnr}`)).j
  if(j.verbunden&&!war){zfeld();sfeld();ports()}war=j.verbunden&&Object.keys(j.params).length>0}
 async function takt(){try{await frage();zeig();if(!secs[3].hidden)psync()}catch(e){S={verbunden:false,params:S.params};zeig();$('verb').textContent='Python-Programm läuft nicht'}setTimeout(takt,200)}
 addEventListener('resize',malen);
-(async()=>{meta=await(await fetch('/api/meta')).json();$('proz').replaceChildren(...meta.prozess.map(f=>el('label',{},f.titel+(f.einheit?' ('+f.einheit+')':''),el('input',{id:'z_'+f.name,inputMode:f.typ=='zahl'?'decimal':'text'}))));ptab();$('nav').lastChild.hidden=!meta.pi;setInterval(malen,meta.pi?1000:400);reiter(0);await ports();listen();takt()})();
+(async()=>{meta=await(await fetch('/api/meta')).json();$('proz').replaceChildren(...meta.prozess.map(f=>el('label',{},f.titel+(f.einheit?' ('+f.einheit+')':''),el('input',{id:'z_'+f.name,inputMode:f.typ=='zahl'?'decimal':'text'}))));ptab();$('nav').lastChild.hidden=!meta.pi;setInterval(malen,meta.pi?1000:400);reiter(0);await ports();listen();vlade();takt()})();
 </script></body></html>

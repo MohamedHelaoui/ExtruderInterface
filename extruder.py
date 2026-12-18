@@ -2,7 +2,7 @@
    python extruder.py            mit Maschine
    python extruder.py --demo     ohne Maschine ausprobieren
 Die Oberflaeche oeffnet sich im Browser und ist nur auf diesem Rechner erreichbar."""
-import argparse, csv, json, os, re, shutil, signal, subprocess, threading, time, webbrowser
+import argparse, csv, hashlib, json, math, os, re, shutil, signal, subprocess, threading, time, webbrowser
 from collections import deque
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -10,7 +10,7 @@ from pathlib import Path
 from statistics import mean, pstdev
 
 from demo import DemoMega
-from parameter import LISTE, PROZESS, REZEPT
+from parameter import LISTE, PROZESS, REZEPT, SKALIERT, VARIANTE
 from protokoll import pack, unpack
 
 try:
@@ -20,7 +20,7 @@ except ImportError:
     serial = None
 
 HIER = Path(__file__).resolve().parent
-DATEN, REZEPTE, EINST = HIER / "daten", HIER / "rezepte", HIER / "einstellungen.json"
+DATEN, REZEPTE, VARIANTEN, EINST = HIER / "daten", HIER / "rezepte", HIER / "varianten", HIER / "einstellungen.json"
 FELDER = ("ms", "mode", "spool", "vz", "vs", "vg", "pz", "ps", "pg", "winkel", "droh", "d", "poti", "flags", "knopf")
 GANZ = {"ms", "mode", "spool", "vz", "vs", "vg", "pz", "ps", "pg", "flags", "knopf"}
 F_DIA = 2
@@ -64,6 +64,7 @@ class Anlage:
         self.nr = 0; self.t_letzte = 0; self.schlecht = 0
         self.meld = deque(maxlen=50); self.mnr = 0
         self.rec = None
+        self.var = None; self.zaehlt_ab = 0; self.modus = 0              # aktive Variante, ab wann ihre Messwerte zaehlen
         e = lies_json(EINST, {}); self.prozess = e.get("prozess", {}); self.letzter = e.get("port"); self.auto = False
         threading.Thread(target=self._takt, daemon=True).start()
 
@@ -161,12 +162,81 @@ class Anlage:
         """Wartet auf keinen anderen Befehl und wird mehrfach gesendet."""
         for _ in range(3): self._senden("STOP")
 
-    def lade_params(self): self.befehl("GET", 4)
+    def lade_params(self): self.befehl("GET", 4); self.variante_pruefen()
 
     def setze(self, name, wert):
         r = self.befehl(f"SET {name} {float(wert):.6g}").split()
         self.params[r[0]]["wert"] = float(r[1])
         if name.endswith(("_drv", "_gear")): self.lade_params()        # der Mega hat abhaengige Werte umgerechnet
+        self.variante_pruefen()
+
+    # ---- Varianten
+    def treiber(self): return {k: self.params[k]["wert"] for k in ("zug_drv", "spl_drv", "spl_gear", "gui_drv") if k in self.params}
+
+    def ziel(self, satz, namen):
+        """Gespeicherte Werte passend zum jetzigen Treiber, innerhalb der Grenzen."""
+        z = {}
+        for k in namen:
+            if k not in satz["parameter"] or k not in self.params: continue
+            w = satz["parameter"][k]; q = self.params[k]
+            for t in SKALIERT.get(k, []):
+                if t in satz.get("treiber", {}) and t in self.params: w *= self.params[t]["wert"] / satz["treiber"][t]
+            z[k] = min(max(w, q["min"]), q["max"])
+        return z
+
+    def setze_alle(self, satz, namen):
+        z = self.ziel(satz, namen)
+        if "dan_min" in z and "dan_max" in z and z["dan_min"] > self.params["dan_max"]["wert"] - 5: z = {"dan_max": z.pop("dan_max"), **z}
+        for k, w in z.items():
+            if abs(w - self.params[k]["wert"]) > 1e-4: self.setze(k, w)
+
+    def wartezeit(self):
+        """So lange dauert es, bis eine Aenderung an der Messuhr ankommt (plus Reserve)."""
+        try: mm = float(str(self.prozess.get("abstand", "")).replace(",", "."))
+        except ValueError: mm = 0
+        k = self.params.get("zug_spmm", {}).get("wert", 0); v = self.verlauf[-1]["vz"] if self.verlauf else 0
+        return min(600, mm / (v / k) + 15) if mm > 0 and k > 0 and v / k > 0.5 else 60
+
+    def variante_pruefen(self):
+        """Wurde ein Wert von Hand geaendert, gilt die Variante nicht mehr."""
+        v = self.var
+        if v and any(abs(w - self.params[k]["wert"]) > 1e-3 * max(1, abs(w)) for k, w in self.ziel(v, VARIANTE).items()): self.var = None
+
+    def variante_laden(self, name):
+        v = lies_json(VARIANTEN / (datei(name) + ".json"), None)
+        if not v: raise Fehler("Variante nicht lesbar")
+        if not self.params: raise Fehler("Bitte erst verbinden")
+        self.var = None; self.setze_alle(v, VARIANTE)
+        self.zaehlt_ab = time.time() + self.wartezeit(); self.var = {**v, "name": datei(name)}
+        if self.rec: self.marke(f"Variante {datei(name)}")
+
+    def variante_speichern(self, name, notiz):
+        if not self.params: raise Fehler("Bitte erst verbinden")
+        n = datei(name); p = {k: self.params[k]["wert"] for k in VARIANTE if k in self.params}
+        v = {"parameter": p, "treiber": self.treiber(), "notiz": str(notiz or "")[:200], "gespeichert": datetime.now().isoformat(timespec="minutes"),
+             "id": hashlib.sha1(json.dumps([p, self.treiber()], sort_keys=True).encode()).hexdigest()[:10]}
+        schreib_json(VARIANTEN / (n + ".json"), v)
+        if not self.var or self.var["id"] != v["id"]: self.zaehlt_ab = time.time() + self.wartezeit()
+        self.var = {**v, "name": n}
+
+    def varianten(self):
+        """Alle Varianten mit ihren Ergebnissen aus allen Aufzeichnungen."""
+        erg = {}
+        for f in DATEN.glob("*.json"):
+            for a in (lies_json(f, {}) or {}).get("varianten", []):
+                e = erg.setdefault((a["name"], a["id"]), [0] * 5 + [math.inf, -math.inf])
+                for i, k in enumerate(("n", "sum", "sum2", "ok", "abw2")): e[i] += a[k]
+                e[5] = min(e[5], a["min"]); e[6] = max(e[6], a["max"])
+        l = []
+        for f in sorted(VARIANTEN.glob("*.json")):
+            v = lies_json(f, None)
+            if not v: continue
+            e = erg.get((f.stem, v["id"])); n = e[0] if e else 0
+            v["name"] = f.stem; v["jetzt"] = self.ziel(v, VARIANTE) if self.params else v["parameter"]
+            v["ergebnis"] = {"sekunden": n / 5, "mittel": e[1] / n, "streuung": math.sqrt(max(0, e[2] / n - (e[1] / n) ** 2)), "toleranz": 100 * e[3] / n,
+                             "fehler": math.sqrt(e[4] / n), "min": e[5], "max": e[6]} if n else None
+            l.append(v)
+        return l
 
     def _lesen(self, s):
         buf = b""
@@ -202,7 +272,8 @@ class Anlage:
         m = {k: (int(x) if k in GANZ else float(x)) for k, x in zip(FELDER, w, strict=True)}
         with self.dlock:
             self.t_letzte = m["t"] = time.time(); self.nr += 1; m["nr"] = self.nr
-            self.verlauf.append(m)
+            if m["mode"] == 2 and self.modus != 2: self.zaehlt_ab = max(self.zaehlt_ab, m["t"] + self.wartezeit())   # Anfahren zaehlt nicht
+            self.modus = m["mode"]; self.verlauf.append(m)
             if self.rec: self._rec_zeile(m)
 
     # ---- Aufzeichnung
@@ -216,7 +287,7 @@ class Anlage:
             c.writerow(["zeit_s", "uhrzeit", "modus", "spule_an", "zug_schritte_s", "zug_mm_s", "laenge_m", "spule_schritte_s",
                         "guide_mm", "winkel_grad", "durchmesser_roh_mm", "durchmesser_mm", "gueltig", "flags", "markierung"])
             pz = self.verlauf[-1]["pz"]
-            self.rec = {"p": p, "f": f, "c": c, "t0": time.time(), "pz": pz, "len": 0, "marke": "", "n": 0, "d": [], "marken": [],
+            self.rec = {"p": p, "f": f, "c": c, "t0": time.time(), "pz": pz, "len": 0, "marke": "", "n": 0, "d": [], "marken": [], "var": {},
                         "params": {k: v["wert"] for k, v in self.params.items()}, "start": datetime.now().isoformat(timespec="seconds")}
 
     def _rec_zeile(self, m):
@@ -227,6 +298,12 @@ class Anlage:
         k = self.params.get("zug_spmm", {}).get("wert", 0); g = self.params.get("gui_spmm", {}).get("wert", 0)
         ok = not m["flags"] & F_DIA
         if ok: r["d"].append(m["d"])
+        v = self.var
+        if ok and v and m["mode"] == 2 and m["t"] >= self.zaehlt_ab:
+            e = r["var"].setdefault((v["name"], v["id"]), {"n": 0, "sum": 0, "sum2": 0, "ok": 0, "abw2": 0, "min": m["d"], "max": m["d"]})
+            ab = m["d"] - self.params["dia_set"]["wert"]
+            e["n"] += 1; e["sum"] += m["d"]; e["sum2"] += m["d"] ** 2; e["abw2"] += ab ** 2; e["ok"] += abs(ab) <= self.params["dia_tol"]["wert"]
+            e["min"] = min(e["min"], m["d"]); e["max"] = max(e["max"], m["d"])
         z = [round(m["t"] - r["t0"], 2), datetime.fromtimestamp(m["t"]).strftime("%H:%M:%S"), m["mode"], m["spool"], m["vz"],
              round(m["vz"] / k, 3) if k else "", round(r["len"] / k / 1000, 4) if k else "", m["vs"],
              round(m["pg"] / g, 3) if g else "", m["winkel"], m["droh"], m["d"], int(ok), m["flags"], r["marke"]]
@@ -248,7 +325,7 @@ class Anlage:
         if not r: raise Fehler("Es läuft keine Aufzeichnung")
         r["f"].close(); k = r["params"].get("zug_spmm"); d = r["d"]; s, tol = r["params"].get("dia_set", 1.75), r["params"].get("dia_tol", .05)
         info = {"start": r["start"], "dauer_s": round(time.time() - r["t0"], 1), "laenge_m": round(r["len"] / k / 1000, 3) if k else None,
-                "prozess": self.prozess, "parameter": r["params"], "marken": r["marken"],
+                "prozess": self.prozess, "parameter": r["params"], "marken": r["marken"], "varianten": [{"name": k[0], "id": k[1], **e} for k, e in r["var"].items()],
                 "durchmesser": {"mittel": round(mean(d), 4), "streuung": round(pstdev(d), 4), "min": min(d), "max": max(d),
                                 "in_toleranz_prozent": round(100 * sum(abs(x - s) <= tol for x in d) / len(d), 1)} if d else None}
         schreib_json(r["p"].with_suffix(".json"), info)
@@ -266,6 +343,7 @@ class Anlage:
             r = self.rec
             return {"verbunden": bool(self.ser and self.version), "port": self.port if self.ser else None, "sucht": bool((self.wunsch or self.auto) and not self.ser),
                     "version": self.version, "fw_ordner": FW, "start": START, "frisch": time.time() - self.t_letzte < 1.5, "nr": self.nr, "werte": neu, "params": self.params,
+                    "variante": {"name": self.var["name"], "warten": max(0, round(self.zaehlt_ab - time.time()))} if self.var else None,
                     "schlecht": self.schlecht, "meldungen": [x for x in self.meld if x["nr"] > mseit],
                     "rec": {"name": r["p"].name, "dauer": time.time() - r["t0"], "schritte": r["len"], "marken": len(r["marken"])} if r else None}
 
@@ -317,7 +395,7 @@ def stick():
     ziele = [p for b in (Path("/media") / nutzer, Path("/media"), Path("/run/media") / nutzer) if b.is_dir() for p in sorted(b.iterdir()) if os.path.ismount(p) and os.access(p, os.W_OK)]
     if not ziele: raise Fehler("Kein USB-Stick gefunden. Einstecken und ein paar Sekunden warten.")
     n = 0
-    for o in (DATEN, REZEPTE):
+    for o in (DATEN, REZEPTE, VARIANTEN):
         for d in o.glob("*.*") if o.is_dir() else ():                  # nur Inhalte, FAT-Sticks kennen keine Dateirechte
             ziel = ziele[0] / "Extruder" / o.name; ziel.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(d, ziel / d.name); n += 1
@@ -354,19 +432,20 @@ def api(pfad, q):
         if not A.params: raise Fehler("Bitte erst verbinden")
         schreib_json(REZEPTE / (datei(q["name"]) + ".json"), {
             "parameter": {k: A.params[k]["wert"] for k in REZEPT if k in A.params}, "prozess": A.prozess,
-            "treiber": {k: A.params[k]["wert"] for k in ("zug_drv", "spl_drv", "spl_gear") if k in A.params}})
+            "treiber": A.treiber()})
     elif pfad == "rezept_laden":
         r = lies_json(REZEPTE / (datei(q["name"]) + ".json"), None)
         if not r: raise Fehler("Rezept nicht lesbar")
         if A.verlauf and A.verlauf[-1]["mode"]: raise Fehler("Rezept bitte nur im Stillstand laden")
-        for k in REZEPT:
-            if k not in r["parameter"] or k not in A.params: continue
-            w = r["parameter"][k]; q = A.params[k]
-            for t in {"zug_max": ["zug_drv"], "zug_set": ["zug_drv"], "spl_max": ["spl_drv", "spl_gear"]}.get(k, []):
-                if t in r.get("treiber", {}) and t in A.params: w *= A.params[t]["wert"] / r["treiber"][t]    # Treiber seitdem umgestellt
-            A.setze(k, min(max(w, q["min"]), q["max"]))
+        A.setze_alle(r, REZEPT)
         A.prozess = r.get("prozess", {}); A.merke()
     elif pfad == "rezept_loeschen": (REZEPTE / (datei(q["name"]) + ".json")).unlink(missing_ok=True)
+    elif pfad == "varianten": return {"varianten": A.varianten()}
+    elif pfad == "variante_speichern": A.variante_speichern(q["name"], q.get("notiz"))
+    elif pfad == "variante_laden": A.variante_laden(q["name"])
+    elif pfad == "variante_loeschen":
+        n = datei(q["name"]); (VARIANTEN / (n + ".json")).unlink(missing_ok=True)
+        if A.var and A.var["name"] == n: A.var = None
     elif PI and pfad == "pi_aus": ruhe(); pi_system("aus")
     elif PI and pfad == "pi_neu": ruhe(); spaeter(lambda: os.kill(os.getpid(), signal.SIGTERM))   # systemd startet neu
     elif PI and pfad == "pi_update":
@@ -403,7 +482,7 @@ class Web(BaseHTTPRequestHandler):
         if not self.lokal(): return self.antwort(403, {"fehler": "nur lokal"})
         pfad, _, q = self.path.partition("?")
         if pfad == "/": return self.antwort(200, (HIER / "web" / "index.html").read_bytes(), "text/html; charset=utf-8")
-        if pfad == "/api/meta": return self.antwort(200, {"parameter": LISTE, "prozess": PROZESS, "pi": PI})
+        if pfad == "/api/meta": return self.antwort(200, {"parameter": LISTE, "prozess": PROZESS, "variante": VARIANTE, "pi": PI})
         if pfad == "/api/zustand":
             n = [int(x) for x in re.findall(r"\d+", q)] + [0, 0]
             return self.antwort(200, A.zustand(n[0], n[1]))
