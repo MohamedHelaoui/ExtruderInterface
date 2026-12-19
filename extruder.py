@@ -27,9 +27,12 @@ F_DIA = 2
 
 
 def firmware_im_ordner():
-    """Versionsnummer des Mega-Sketches, der neben diesem Programm liegt."""
-    try: return re.search(r'FW_VERSION "([\d.]+)"', (HIER / "Arduino/Extruder_Mega_v2/Extruder_Mega_v2.ino").read_text("utf-8")).group(1)
-    except (OSError, AttributeError): return None
+    """Versionen der Mega-Sketche neben diesem Programm, z.B. {"2": "2.3", "3": "3.0"}. 2 = mit Display, 3 = ohne."""
+    v = {}
+    for p in HIER.glob("Arduino/Extruder_Mega_v*/*.ino"):
+        m = re.search(r'FW_VERSION "([\d.]+)"', p.read_text("utf-8", "replace"))
+        if m: v[m[1].split(".")[0]] = m[1]
+    return v
 
 
 def kein_reset(s):
@@ -114,7 +117,7 @@ class Anlage:
                 time.sleep(0.1)
             if self.version: break
         if not self.version:
-            self._zu(s); raise Fehler("Keine Antwort. Ist Extruder_Mega_v2 auf dem Mega und der richtige Port gewählt?")
+            self._zu(s); raise Fehler("Keine Antwort. Ist die Firmware (Extruder_Mega_v2 oder v3) auf dem Mega und der richtige Port gewählt?")
         self.lade_params(); self.melde(f"Verbunden mit {port} (Firmware {self.version})", "ok")
 
     def _zu(self, s):

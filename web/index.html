@@ -63,7 +63,7 @@ ol{margin:0 0 10px;padding-left:20px}a{color:var(--cy)}
   <div class="k"><h2>Spule live</h2><div class="z" style="margin-bottom:10px"><label for="sset" style="flex:none">Max. Geschwindigkeit</label></div>
    <div class="z"><input type="number" id="sset" step="any"><span>1/min</span><button id="sok">Setzen</button><input type="range" id="sr" step="1" aria-label="Maximale Spulengeschwindigkeit" style="flex-basis:100%"><button data-sd="-.1">−10 %</button><button data-sd=".1">+10 %</button></div>
    <p class="s" id="shin" style="margin:8px 0"></p><button id="sdir">Richtung umdrehen</button></div>
-  <div class="k"><h2>Zuggeschwindigkeit</h2><div class="z" style="margin-bottom:10px"><button id="src0">Poti</button><button id="src1">PC</button><span class="s" id="poti"></span></div>
+  <div class="k"><h2>Zuggeschwindigkeit</h2><div class="z" style="margin-bottom:10px"><button id="src0" class="nurv2">Poti</button><button id="src1" class="nurv2">PC</button><span class="s nurv2" id="poti"></span></div>
    <div class="z"><input type="number" id="zset" step="any" aria-label="Sollwert Zug"><span id="zein"></span><button id="zok">Setzen</button><input type="range" id="zr" min="0" step="1" aria-label="Zuggeschwindigkeit" style="flex-basis:100%"><button data-d="-.02">−2 %</button><button data-d=".02">+2 %</button></div></div>
   <div class="k"><h2>Aufzeichnung</h2><div class="z" style="margin-bottom:10px"><input id="recn" placeholder="Name, z. B. PLA Versuch 3" aria-label="Name der Aufzeichnung"><button id="rec">Starten</button></div>
    <div class="z"><input id="marke" placeholder="Was wurde geändert?" aria-label="Markierung"><button id="markeok">Markieren</button></div></div>
@@ -101,7 +101,7 @@ ol{margin:0 0 10px;padding-left:20px}a{color:var(--cy)}
  <div class="k"><h2>5. Spule: Schritte pro Umdrehung</h2><ol><li>Spule markieren, Filament aushängen.</li><li>Schritte fahren.</li><li>Umdrehungen zählen, z. B. 5,02.</li></ol>
   <div class="z"><input type="number" id="ss" value="80000" aria-label="Schritte Spule"><button data-k="spl">Schritte fahren</button></div>
   <div class="z" style="margin-top:8px"><input type="number" id="sm" step="any" placeholder="Umdrehungen" aria-label="Umdrehungen der Spule"><button data-u="spl">Übernehmen</button></div></div>
- <div class="k"><h2>6. Drehknopf: Empfindlichkeit</h2><ol><li>Start drücken.</li><li>Den Knopf an der Anlage genau <b>10 Rasten nach rechts</b> drehen.</li><li>Übernehmen.</li></ol>
+ <div class="k nurv2"><h2>6. Drehknopf: Empfindlichkeit</h2><ol><li>Start drücken.</li><li>Den Knopf an der Anlage genau <b>10 Rasten nach rechts</b> drehen.</li><li>Übernehmen.</li></ol>
   <p>Gezählte Signale: <b id="kz">–</b></p><div class="z"><button id="k0">Start</button><button id="kok">Übernehmen</button></div>
   <div class="z" style="margin-top:12px"><button id="kl">Empfindlicher</button><button id="kg">Unempfindlicher</button></div><p class="s" id="ke" style="margin-top:8px"></p></div>
  </div></section>
@@ -138,7 +138,7 @@ ol{margin:0 0 10px;padding-left:20px}a{color:var(--cy)}
 const $=i=>document.getElementById(i),F={D:1,DIA:2,SP:4,LN:8,NZ:16,US:32,MG:64,PM:128},MO=['Stillstand','Einzelbetrieb','Läuft'];
 let S={verbunden:false,params:{}},m=null,V=[],nr=0,mnr=0,meta=null,fen=300,K={},recAn=false;
 const n=(x,d=2)=>x==null||!isFinite(x)?'–':Number(x).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
-const P=k=>S.params[k]?S.params[k].wert:NaN, zahl=i=>{const v=parseFloat($(i).value);if(!isFinite(v))throw Error('Bitte eine Zahl eingeben');return v};
+const P=k=>S.params[k]?S.params[k].wert:NaN, vomPC=()=>!S.params.zug_src||P('zug_src')>.5, zahl=i=>{const v=parseFloat($(i).value);if(!isFinite(v))throw Error('Bitte eine Zahl eingeben');return v};
 function el(t,o={},...c){const e=Object.assign(document.createElement(t),o);e.append(...c);return e}
 function toast(t,a=''){const d=el('div',{textContent:t,className:a});$('toast').append(d);setTimeout(()=>d.remove(),a=='fehler'?7000:3000)}
 async function post(p,o={}){const r=await fetch('/api/'+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});const j=await r.json();if(!r.ok)throw Error(j.fehler);return j}
@@ -156,7 +156,7 @@ kl('con',async()=>{if(S.verbunden||S.sucht){if(m&&m.mode&&!confirm('Trennen stop
 const stopp=()=>{losAlle();post('stopp').catch(e=>toast('STOPP nicht angekommen: '+e.message,'fehler'))};
 $('stopp').addEventListener('pointerdown',stopp);$('stopp').addEventListener('click',e=>{if(!e.detail)stopp()});addEventListener('keydown',e=>{if(e.key=='Escape')stopp()});
 // ---- Betrieb
-kl('run',()=>bef('MODE RUN'));kl('aus',()=>bef('MODE STOP'));kl('span',()=>bef('SPOOL '+(m&&m.spool?0:1)));kl('null1',async()=>{if(m&&!(m.flags&F.NZ)&&!confirm('Den gespeicherten Nullpunkt durch die jetzige Position ersetzen?'))return;await bef('ZERO');toast('Nullpunkt gespeichert','ok')});for(const i of['home','home2'])kl(i,()=>bef('HOME'));
+kl('run',async()=>{if(vomPC()&&!(P('zug_set')>0))throw Error('Die Zuggeschwindigkeit ist 0. Bitte zuerst einstellen.');await bef('MODE RUN')});kl('aus',()=>bef('MODE STOP'));kl('span',()=>bef('SPOOL '+(m&&m.spool?0:1)));kl('null1',async()=>{if(m&&!(m.flags&F.NZ)&&!confirm('Den gespeicherten Nullpunkt durch die jetzige Position ersetzen?'))return;await bef('ZERO');toast('Nullpunkt gespeichert','ok')});for(const i of['home','home2'])kl(i,()=>bef('HOME'));
 const kal=()=>P('zug_spmm')>0;
 async function quelle(v){if(v==1&&m&&m.mode==2)await setze('zug_set',Math.max(0,Math.min(8000,m.vz)));await setze('zug_src',v);zfeld()}
 kl('src0',()=>quelle(0));kl('src1',()=>quelle(1));
@@ -207,14 +207,15 @@ function ptab(){const t=$('ptab');t.replaceChildren();let g='';for(const p of me
    if(abh.length){sfeld();zfeld();const g=abh.filter(k=>Math.abs(P(k)-alt[k]*P(p.name)/w0)>1);toast('Abhängige Werte wurden umgerechnet.'+(g.length?' Achtung: '+g.join(', ')+' liegt jetzt an der Grenze, die Höchstgeschwindigkeit hat sich geändert.':''),g.length?'fehler':'ok')}if(p.name=='spl_max'||p.name=='spl_spr')sfeld();if(p.name.startsWith('zug'))zfeld()}catch(x){toast(p.titel+': '+x.message,'fehler');pwert(i,S.params[p.name])}};
  t.append(el('tr',{},el('td',{},p.titel,el('div',{className:'s',textContent:p.hilfe||p.name})),el('td',{},i),el('td',{textContent:p.einheit}),el('td',{className:'s',textContent:`${p.min} – ${p.max}`}),el('td',{className:'s',textContent:p.std})))}}
 function pwert(i,q){if(!q)return;const v=+q.wert.toFixed(4);if(i.tagName=='SELECT'&&![...i.options].some(o=>+o.value==v))i.append(el('option',{value:v,textContent:v}));i.value=v}
-function psync(){for(const p of meta.parameter){const i=$('i_'+p.name),q=S.params[p.name];if(!i)continue;i.disabled=!q;if(q&&document.activeElement!=i)pwert(i,q)}}
+function psync(){const da=Object.keys(S.params).length>0;let kopf=null;for(const t of $('ptab').children){const i=t.querySelector('input,select');if(!i){kopf=t;t.hidden=da;continue}t.hidden=da&&!S.params[i.id.slice(2)];if(!t.hidden)kopf.hidden=false}
+ for(const p of meta.parameter){const i=$('i_'+p.name),q=S.params[p.name];if(!i)continue;i.disabled=!q;if(q&&document.activeElement!=i)pwert(i,q)}}
 // ---- Varianten
 let VA=[];
 async function vlade(){VA=(await post('varianten')).varianten;vzeig();vtab()}
 async function vwahl(v){if(m&&m.mode==2&&!confirm(`Auf „${v.name}“ umschalten? Die Motoren ändern sofort ihre Geschwindigkeit.`))return;await post('variante_laden',{name:v.name});await frage();ptab();zfeld();sfeld();await vlade();toast('Variante „'+v.name+'“ geladen','ok')}
 function vzeig(){$('vlist').replaceChildren(...VA.map(v=>{const b=el('button',{textContent:v.name,className:'vb'});b.dataset.n=v.name;kl(b,()=>vwahl(v));return b}),...(VA.length?[]:[el('span',{className:'s',textContent:'Noch keine. Unter „Varianten“ speicherst du die aktuellen Werte.'})]));vakt()}
 function vakt(){const a=S.variante,on=S.verbunden&&S.frisch;document.querySelectorAll('.vb').forEach(b=>{b.disabled=!on;b.classList.toggle('aktiv',!!a&&a.name==b.dataset.n)});
- $('vst').textContent=!on||!VA.length?'':!a?'Aktuelle Werte gehören zu keiner Variante':m&&m.mode==2?(a.warten?`Messung zählt in ${a.warten} s`:S.rec?'Messung zählt':'Zum Vergleichen die Aufzeichnung starten'):'';$('vpoti').hidden=!on||P('zug_src')>.5;$('vok').disabled=!on}
+ $('vst').textContent=!on||!VA.length?'':!a?'Aktuelle Werte gehören zu keiner Variante':m&&m.mode==2?(a.warten?`Messung zählt in ${a.warten} s`:S.rec?'Messung zählt':'Zum Vergleichen die Aufzeichnung starten'):'';$('vpoti').hidden=!on||vomPC();$('vok').disabled=!on}
 function vtab(){const t=$('vtab');t.replaceChildren();if(!VA.length){t.append(el('tr',{},el('td',{textContent:'Noch keine Varianten gespeichert.'})));return}
  const gut=VA.filter(v=>v.ergebnis&&v.ergebnis.sekunden>=120),best=gut.length>1?gut.reduce((a,b)=>b.ergebnis.fehler<a.ergebnis.fehler?b:a):null;
  const z=(k,f,e='')=>el('tr',{},el('th',{textContent:k}),...VA.map(v=>{const x=f(v),d=el('td');d.append(x instanceof Node?x:String(x));if(v==best)d.style.background='rgba(52,211,153,.10)';return d}),el('td',{className:'s',textContent:e}));
@@ -261,7 +262,7 @@ $('padan').onclick=()=>{padAn=!padAn;try{localStorage.setItem('pad',padAn?1:0)}c
 // Regler in „Betrieb“: wirken beim Loslassen
 let reg=null;for(const k of['zr','sr']){$(k).oninput=()=>{reg=k;if(k=='zr')$('zset').value=+(kal()?$(k).value/P('zug_spmm'):+$(k).value).toFixed(kal()?2:0);else $('sset').value=+($(k).value*rpm()).toFixed(1)};
  $(k).addEventListener('change',async()=>{try{if(k=='zr')await setze('zug_set',+$(k).value);else await setze('spl_max',+$(k).value);await frage();if(recAn)post('marke',{text:(k=='zr'?'Zug ':'Spule max ')+$(k).value+' Schritte/s'}).catch(()=>{})}catch(x){toast(x.message,'fehler')}reg=null;zfeld();sfeld()})}
-function regler(on){const a=$('zr'),b=$('sr');a.disabled=!on||!(P('zug_src')>.5);b.disabled=!on;if(reg||!on)return;a.max=P('zug_max')||1;a.value=P('zug_set');const q=S.params.spl_max;if(q){b.min=q.min;b.max=q.max;b.value=q.wert}}
+function regler(on){const a=$('zr'),b=$('sr');a.disabled=!on||!vomPC();b.disabled=!on;if(reg||!on)return;a.max=P('zug_max')||1;a.value=P('zug_set');const q=S.params.spl_max;if(q){b.min=q.min;b.max=q.max;b.value=q.wert}}
 // ---- Raspberry Pi
 kl('piaus',async()=>{if(confirm('Raspberry Pi wirklich herunterfahren?')){await post('pi_aus');toast('Fährt herunter. Strom erst trennen, wenn die grüne LED nicht mehr blinkt.','fehler')}});
 kl('pistick',async()=>toast((await post('pi_stick')).text,'ok'));kl('pineu',async()=>{await post('pi_neu');toast('Startet neu')});
@@ -276,15 +277,15 @@ function zeig(){const on=S.verbunden&&S.frisch,md=m?m.mode:0,fl=m?m.flags:0,steh
  $('recinfo').textContent=recAn?`● ${n(S.rec.dauer/60,1)} min${kal()?', '+n(S.rec.schritte/P('zug_spmm')/1000,1)+' m':''}`:'';
  $('run').disabled=!on||md==2||(md==1&&!steht);$('aus').disabled=!on||!md;$('span').disabled=!on||md!=2;$('span').textContent=m&&m.spool?'Spule + Guide aus':'Spule + Guide an';$('null1').disabled=!on||(m&&m.vg!=0);const v23=!!S.params.spl_drv,ns=fl&F.NZ?'Nullpunkt fehlt: unter Kalibrieren einmal speichern.':fl&F.PM?'Position aus dem Speicher. Einmal zum Nullpunkt fahren und kurz prüfen.':'Nullpunkt gespeichert.';
  for(const i of['home','home2'])$(i).disabled=!on||!v23||!!(fl&F.NZ)||(m&&(m.spool||m.vg!=0));$('nst').textContent=$('nst2').textContent=on?(v23?ns:'Dafür brauchst du die Mega-Firmware 2.3.'):'';
- vakt();regler(on);
+ if(on&&Object.keys(S.params).length)for(const e of document.querySelectorAll('.nurv2'))e.hidden=!S.params.zug_src;vakt();regler(on);
  for(const i of['sset','sok'])$(i).disabled=!on;document.querySelectorAll('[data-sd]').forEach(b=>b.disabled=!on);$('sdir').disabled=!on||(!v23&&(md!=0||!steht));$('shin').textContent=on&&P('spl_spr')>0?`Jetzt ${n(m.vs*rpm(),1)} von max. ${n(P('spl_max')*rpm(),1)} 1/min, Richtung ${P('spl_dir')>.5?'CW':'CCW'}`:'';
  $('man').disabled=!on||md==2||(!md&&!steht);$('man').textContent=md==1?'Einzelbetrieb ausschalten':'Einzelbetrieb einschalten';$('man').className=md==1?'aktiv':'';
  document.querySelectorAll('.jog,[data-k]').forEach(b=>b.disabled=!on||md!=1);document.querySelectorAll('.still').forEach(b=>b.disabled=!on||md!=0||!steht);
- for(const i of['save','def'])$(i).disabled=!on||md!=0||!steht;$('laden').disabled=!on;$('src0').className=P('zug_src')<.5?'aktiv':'';$('src1').className=P('zug_src')>.5?'aktiv':'';
- for(const i of['src0','src1','zok'])$(i).disabled=!on;document.querySelectorAll('[data-d]').forEach(b=>b.disabled=!on||P('zug_src')<.5);document.querySelectorAll('[data-f]').forEach(b=>b.className=b.dataset.f==fen?'aktiv':'');
+ for(const i of['save','def'])$(i).disabled=!on||md!=0||!steht;$('laden').disabled=!on;$('src0').classList.toggle('aktiv',!vomPC());$('src1').classList.toggle('aktiv',vomPC());
+ for(const i of['src0','src1','zok'])$(i).disabled=!on;document.querySelectorAll('[data-d]').forEach(b=>b.disabled=!on||!vomPC());document.querySelectorAll('[data-f]').forEach(b=>b.className=b.dataset.f==fen?'aktiv':'');
  $('uns').textContent=(fl&F.US?'Es gibt ungespeicherte Änderungen. ':'')+(on&&(md||!steht)?'Speichern geht nur im Stillstand ('+(md==1?'Einzelbetrieb ausschalten':'Motoren stoppen')+').':'');
  const f=$('fehler');f.replaceChildren();const z=(t,q)=>{const d=el('div',{},el('span',{textContent:t}));if(q){const b=el('button',{textContent:'Quittieren'});kl(b,()=>bef('ACK'));d.append(b)}f.append(d)};
- if(on){if(S.fw_ordner&&S.version!=S.fw_ordner&&!S.version.includes('DEMO'))z(`Auf dem Mega läuft Firmware ${S.version}, im Ordner liegt ${S.fw_ordner}. Bitte Extruder_Mega_v2.ino neu hochladen.`);if(fl&F.SP)z('Spule wurde gestoppt, weil der Winkelsensor ausgefallen ist.',1);if(fl&F.LN)z('Motoren wurden gestoppt, weil die Verbindung zum PC weg war.',1);if(fl&F.D)z('Winkelsensor AS5600 antwortet nicht.');else if(fl&F.MG)z('AS5600 erkennt keinen Magneten.');if(fl&F.DIA)z('Durchmesser ungültig: Messuhr antwortet nicht oder der Wert ist unplausibel.')}f.hidden=!f.children.length;
+ if(on){const hv=S.version.split('.')[0],neu=(S.fw_ordner||{})[hv];if(neu&&S.version!=neu&&!S.version.includes('DEMO'))z(`Auf dem Mega läuft Firmware ${S.version}, im Ordner liegt ${neu}. Bitte Extruder_Mega_v${hv}.ino neu hochladen.`);if(fl&F.SP)z('Spule wurde gestoppt, weil der Winkelsensor ausgefallen ist.',1);if(fl&F.LN)z('Motoren wurden gestoppt, weil die Verbindung zum PC weg war.',1);if(fl&F.D)z('Winkelsensor AS5600 antwortet nicht.');else if(fl&F.MG)z('AS5600 erkennt keinen Magneten.');if(fl&F.DIA)z('Durchmesser ungültig: Messuhr antwortet nicht oder der Wert ist unplausibel.')}f.hidden=!f.children.length;
  if(!m||!on){for(const i of['vD','vZ','vS','vW','vG','vT','e_zug','e_spl','e_gui'])$(i).textContent='–';return}
  const w=(i,v,e)=>$(i).replaceChildren(v,el('small',{textContent:e})),sp=P('zug_spmm'),di=!(fl&F.DIA),ab=Math.abs(m.d-P('dia_set'));
  w('vD',di?n(m.d,3):'–','mm');$('vD').style.color=!di?'var(--ro)':ab>P('dia_tol')?'var(--am)':'var(--gr)';$('vDs').textContent=`Soll ${n(P('dia_set'),2)} ± ${n(P('dia_tol'),3)}`;
@@ -295,7 +296,7 @@ function zeig(){const on=S.verbunden&&S.frisch,md=m?m.mode:0,fl=m?m.flags:0,steh
  $('poti').textContent='Poti '+n(m.poti*100,0)+' %';$('wj').textContent=fl&F.D?'–':n(m.winkel,1)+'°';
  $('kz').textContent=K.k0==null?'–':m.knopf-K.k0;$('ke').textContent=S.params.enc_steps?`Aktuell: ${n(P('enc_steps'),0)} Signale pro Menüschritt, Entprellung ${n(P('enc_filt'),0)} ms`:'Dafür brauchst du die Mega-Firmware 2.1.';
  for(const[a,[,v,p,k,e]] of Object.entries(AX)){w('e_'+a,n(m[v],0),'Schritte/s');$('p_'+a).textContent=`Position ${n(m[p],0)} Schritte`+(P(k)>0?` = ${n(m[p]/P(k),2)} ${e}`:'')}
- if(!secs[1].hidden)$('roh').replaceChildren(...[['Messuhr roh',n(m.droh,3)+' mm'],['Messuhr korrigiert',n(m.d,4)+' mm'],['Winkel',n(m.winkel,2)+'°'],['Magnet',fl&F.MG?'nicht erkannt':'ok'],['Poti',n(m.poti*100,1)+' %'],['Drehknopf (Signale)',S.params.enc_steps?m.knopf:'ab Firmware 2.1'],['Übertragungsfehler',S.schlecht]].map(r=>el('tr',{},el('td',{textContent:r[0]}),el('td',{textContent:r[1]}))))}
+ if(!secs[1].hidden)$('roh').replaceChildren(...[['Messuhr roh',n(m.droh,3)+' mm'],['Messuhr korrigiert',n(m.d,4)+' mm'],['Winkel',n(m.winkel,2)+'°'],['Magnet',fl&F.MG?'nicht erkannt':'ok'],...(S.params.zug_src?[['Poti',n(m.poti*100,1)+' %'],['Drehknopf (Signale)',S.params.enc_steps?m.knopf:'ab Firmware 2.1']]:[]),['Übertragungsfehler',S.schlecht]].map(r=>el('tr',{},el('td',{textContent:r[0]}),el('td',{textContent:r[1]}))))}
 function kurve(id,k,band){const c=$(id),r=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;if(!W)return;if(c.width!=Math.round(W*r)||c.height!=Math.round(H*r)){c.width=Math.round(W*r);c.height=Math.round(H*r)}const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);
  const t1=V.length?V[V.length-1].t:0,D=V.filter(x=>x.t>t1-fen),ok=x=>k=='d'?!(x.flags&F.DIA):k=='winkel'?!(x.flags&F.D):true;g.font='12px system-ui';g.fillStyle='#a3b1c9';if(D.length<2){g.fillText('Noch keine Messwerte',60,H/2);return}
  let a=1/0,b=-1/0;for(const x of D)if(ok(x)){a=Math.min(a,x[k]);b=Math.max(b,x[k])}if(band){a=Math.min(a,band[0]-band[1]*1.5);b=Math.max(b,band[0]+band[1]*1.5)}if(a>b){a=0;b=1}if(b-a<1e-6){a-=1;b+=1}if(!band){const q=(b-a)*.08;a-=q;b+=q}
