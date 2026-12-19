@@ -32,6 +32,15 @@ def firmware_im_ordner():
     except (OSError, AttributeError): return None
 
 
+def kein_reset(s):
+    """Linux: DTR beim Schliessen nicht loslassen, dann startet der Mega beim naechsten Verbinden nicht neu."""
+    if os.name != "posix": return
+    try:
+        import termios
+        a = termios.tcgetattr(s.fd); a[2] &= ~termios.HUPCL; termios.tcsetattr(s.fd, termios.TCSANOW, a)
+    except (termios.error, AttributeError): pass
+
+
 class Fehler(Exception):
     pass
 
@@ -87,12 +96,17 @@ class Anlage:
         else:
             if serial is None: raise Fehler("pyserial fehlt: python -m pip install pyserial")
             s = serial.Serial(); s.port, s.baudrate, s.timeout, s.write_timeout = port, 115200, 0.1, 1
-            s.dtr = s.rts = False                                     # moeglichst kein Reset des Mega beim Verbinden
-            try: s.open()
+            if os.name == "nt": s.dtr = s.rts = False                 # Windows: so startet der Mega beim Verbinden nicht neu
+            try: s.open(); kein_reset(s)
             except (serial.SerialException, OSError) as e: raise Fehler(f"{port} lässt sich nicht öffnen. Ist der Serial Monitor noch offen? ({e})")
-        self.version = None; self.params = {}; self.ser = s; self.port = port
+        self.version = None; self.params = {}; self.lebt = False; self.ser = s; self.port = port
         threading.Thread(target=self._lesen, args=(s,), daemon=True).start()
-        for _ in range(8):                                            # nach einem Reset braucht der Mega ca. 2 s
+        # Unter Linux startet der Mega beim Oeffnen neu. Jedes Byte von uns in dieser Phase haelt ihn im Bootloader fest,
+        # deshalb erst zuhoeren: Die Firmware meldet sich von selbst.
+        ende = time.time() + 5
+        while not self.lebt and self.ser is s and time.time() < ende: time.sleep(0.05)
+        for _ in range(4):
+            if self.version: break
             try: self._senden("HELLO")
             except Fehler: break
             for _ in range(8):
@@ -253,6 +267,7 @@ class Anlage:
             except (ValueError, IndexError, KeyError): self.schlecht += 1
 
     def _zeile(self, t):
+        self.lebt = True
         if t.startswith("T,"): return self._messwert(t.split(",")[1:])
         w = t.split(" ", 2)
         if w[0] == "P":
